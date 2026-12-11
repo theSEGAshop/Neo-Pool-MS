@@ -6,7 +6,7 @@
 #include "SMSlib.h"
 #include "fixed.h"
 
-#define NPS_VERSION "V0.2.0"
+#define NPS_VERSION "V0.2.1"
 
 /* code banks (slot 1) - tools/build.sh links them there */
 /* data banks (slot 2) */

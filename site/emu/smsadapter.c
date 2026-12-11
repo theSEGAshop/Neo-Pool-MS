@@ -27,13 +27,14 @@ static void hw_set(void *ctx, uint8_t low) { (void)ctx; (void)low; }
 static bool bridge_out(void *ctx, const uint8_t *f, uint16_t n) { (void)ctx; return chan_from_bridge(&ch, f, n); }
 static bool npsm_out(void *ctx, const uint8_t *f, uint16_t n) { (void)ctx; return chan_from_bridge(&ch, f, n); }
 static void tap_in(const uint8_t *f, uint16_t n) { npsm_relay_in(f, n); }
-static void tap_up(bool up) { npsm_relay_up(up); npsm.wifi = up; }
+static void tap_up(bool up) { npsm_relay_up(up); npsm.wifi = true; }   /* the page is online: "Wi-Fi" is always up */
 
 void smsad_init(bool (*out)(void *ctx, const uint8_t *m, uint16_t n), void *ctx)
 {
     bridge_init(&br, hw_read, hw_set, 0, bridge_out, 0);
     chan_init(&ch, &br, out, ctx);
     npsm_init(npsm_out, 0);
+    npsm.wifi = true;
     bridge_tap_in = tap_in; bridge_tap_up = tap_up;
     tr = th = 1; stage = nbits = 0; dlines = 0x0F;
     ready = true;

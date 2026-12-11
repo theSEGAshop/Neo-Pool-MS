@@ -71,8 +71,21 @@ index 1787701..296b710 100644
              next = time_us_64();
          }
          if (time_us_64() >= next) {                    /* 60 Hz, like the console's frames */
+diff --git a/adapter/radio/radio_net.c b/adapter/radio/radio_net.c
+index f42c4f0..33443b3 100644
+--- a/adapter/radio/radio_net.c
++++ b/adapter/radio/radio_net.c
+@@ -40,6 +40,8 @@ void radio_net_wifi(rnet_wifi_t w, const char *ssid, const char *ip, const char
+     if (fw) { strncpy(w_fw, fw, sizeof w_fw - 1); }
+ }
+ 
++bool radio_wifi_up(void) { return wifi_st == RNET_WIFI_UP; }
++
+ void radio_state_from_core0(void)
+ {
+ #if !MDMC_HAS_RADIO
 diff --git a/adapter/radio/radio_pico.c b/adapter/radio/radio_pico.c
-index 5122695..09c42a7 100644
+index 5122695..8d25f0b 100644
 --- a/adapter/radio/radio_pico.c
 +++ b/adapter/radio/radio_pico.c
 @@ -18,6 +18,9 @@
@@ -130,20 +143,21 @@ index 5122695..09c42a7 100644
      rlk_init();
      rlk.sms = sms ? 1 : 0;                             /* (the HELLO says so too) */
      radio_state_from_core0();                          /* what core 0 knows: settings, Wi-Fi */
-@@ -253,3 +260,39 @@ void radio_core1(void (*idle)(void))
+@@ -253,3 +260,42 @@ void radio_core1(void (*idle)(void))
      radio_mode = false;
      link_stop();
  }
 +
 +/* ---------------------------------------------------------------- Neo-Pool SMS's game link (npsm.c) */
 +static void tap_in(const uint8_t *f, uint16_t n) { npsm_relay_in(f, n); }
-+static void tap_up(bool up) { npsm_relay_up(up); npsm.wifi = up; }
++static void tap_up(bool up) { npsm_relay_up(up); }
 +
 +void npsm_core1(void (*idle)(void), bool (*relay_send)(void *, const uint8_t *, uint16_t), bool relay_up, volatile uint8_t *led)
 +{
 +    handler = npsm_command;
 +    npsm_init(relay_send, 0);
-+    npsm_relay_up(relay_up); npsm.wifi = relay_up;
++    npsm_relay_up(relay_up);
++    npsm.wifi = relay_up || radio_wifi_up();
 +    bridge_tap_in = tap_in; bridge_tap_up = tap_up;
 +    for (uint32_t t0 = time_us_32(), hi = time_us_32(); time_us_32() - t0 < 1000000;) {   /* as radio_core1 */
 +        if (!gpio_get(RADIO_PIN_TR)) hi = time_us_32();
@@ -160,6 +174,8 @@ index 5122695..09c42a7 100644
 +        npsm_service();
 +        if (time_us_64() >= next) {
 +            next += 16667;
++            /* the Wi-Fi as core 0 has it, not only "in a room": the game says "Wi-Fi OK: pair on the page" before pairing */
++            npsm.wifi = npsm.relay_up || radio_wifi_up();
 +            npsm_frame(to_ms_since_boot(get_absolute_time()));
 +            if (led) *led = npsm_status();
 +        }
@@ -171,10 +187,10 @@ index 5122695..09c42a7 100644
 +    link_stop();
 +}
 diff --git a/adapter/radio/radio_pico.h b/adapter/radio/radio_pico.h
-index 45a33be..82f4277 100644
+index 45a33be..80cfe0e 100644
 --- a/adapter/radio/radio_pico.h
 +++ b/adapter/radio/radio_pico.h
-@@ -24,6 +24,10 @@ bool radio_sniff(void);                  /* call while the Neo-Pool bridge isn't
+@@ -24,10 +24,15 @@ bool radio_sniff(void);                  /* call while the Neo-Pool bridge isn't
  void radio_core1(void (*idle)(void));    /* runs the radio until the console has been quiet for MDMC_IDLE_MS;
                                              idle() is called every pass (the Neo-Pool side's housekeeping) */
  
@@ -185,3 +201,8 @@ index 45a33be..82f4277 100644
  /* core 0 (radio_net.c) */
  typedef enum { RNET_NOCFG, RNET_WIFI_DOWN, RNET_WIFI_UP } rnet_wifi_t;
  void radio_net_wifi(rnet_wifi_t w, const char *ssid, const char *ip, const char *fw);   /* keep it told */
+ void radio_net_poll(uint32_t now_ms);    /* every pass of core 0's loop */
++bool radio_wifi_up(void);                /* core 0 has the Wi-Fi (radio_net.c) */
+ void radio_state_from_core0(void);       /* sets rlk.state from what radio_net_wifi said (core 1 calls it) */
+ 
+ #endif

@@ -4,7 +4,7 @@ Neo-Pool SMS (TSS Studios)
 Neo-Pool for the Sega Master System, ported from Neo-Pool MD v1.1.0, with online play through the Neo-Pool-MD
 Wi-Fi adapter (Pico 2 W) in controller port 2.
 
-Version 0.2.0. Runs on a Master System, or on a Mega Drive in Master System mode.
+Version 0.2.1. Runs on a Master System, or on a Mega Drive in Master System mode.
 
 What's in it
 ------------

@@ -100,7 +100,7 @@ static void adapter_line(void)
     const char *s;
     if (a == 0xFF) s = "NO ADAPTER ANSWERING IN PORT 2";
     else switch (a & 3) {
-        case NPSM_ST_NONET:  s = (a & 4) ? "ADAPTER: JOINING THE ROOM..." : "ADAPTER: NO WI-FI YET"; break;
+        case NPSM_ST_NONET:  s = (a & 4) ? "WI-FI OK: PAIR ON THE MS PAGE" : "ADAPTER: NO WI-FI YET"; break;
         case NPSM_ST_ALONE:  s = "WAITING FOR THE OTHER ADAPTER"; break;
         case NPSM_ST_PEER:   s = "OTHER ADAPTER FOUND: HOST+JOIN?"; break;
         default:             s = "LINKED TO THE OTHER CONSOLE"; break;
