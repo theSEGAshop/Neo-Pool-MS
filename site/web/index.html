@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neo-Pool MS Link</title>
+<style>
+:root {
+  --felt: #0D3A2B; --felt-lit: #145A41; --rail: #0B0B0D; --rail-lit: #1C1C21;
+  --chalk: #FF4D6A; --ivory: #F4F4F2; --ivory-dim: #B9B9BE; --one: #E4002B; --three: #FF5A36;
+  --sms-red: #E4002B; --sms-grid: rgba(255,255,255,.045);
+  --head: "Bahnschrift", "Bahnschrift SemiCondensed", "DIN Alternate", "Arial Narrow", sans-serif;
+  --body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--rail); }
+body {
+  margin: 0; min-height: 100vh; padding: clamp(10px, 2.2vw, 26px);
+  font: 16px/1.5 var(--body); color: var(--ivory);
+  background:
+    repeating-linear-gradient(0deg, var(--sms-grid) 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(90deg, var(--sms-grid) 0 1px, transparent 1px 14px),
+    linear-gradient(180deg, var(--rail-lit), var(--rail));
+}
+.frame {
+  max-width: 1180px; margin: 0 auto; border-radius: 10px; overflow: hidden; border-top: 10px solid var(--sms-red);
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 6px), linear-gradient(180deg, #19191E, #0E0E11 60%);
+  box-shadow: inset 0 0 0 3px rgba(0,0,0,.35), inset 0 18px 40px rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.45);
+}
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 26px 32px 10px; }
+h1 { margin: 0; font: 600 clamp(30px, 4.6vw, 52px)/1 var(--head); letter-spacing: .01em; font-stretch: condensed; }
+h1 span.md { color: var(--sms-red); font-style: italic; }
+h1 .stripe { display: block; height: 4px; margin-top: 10px; background: linear-gradient(90deg, var(--sms-red) 0 60%, transparent 60%); }
+.byline { color: var(--ivory-dim); font-size: 14px; }
+.conn { font: 500 15px var(--head); display: flex; align-items: center; gap: 8px; }
+.dot { width: 11px; height: 11px; border-radius: 50%; background: #777; box-shadow: 0 0 0 2px rgba(0,0,0,.25); }
+.dot.on { background: #48D17A; } .dot.off { background: var(--three); }
+main { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 26px; padding: 14px 32px 32px; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } header { padding: 20px 20px 6px; } main { padding: 10px 18px 22px; } }
+h2 { margin: 0 0 4px; font: 600 24px/1.15 var(--head); display: flex; gap: 12px; align-items: center; }
+h2 .num { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; flex: none;
+  font: 700 16px var(--head); color: #1a1a1a; background: radial-gradient(circle at 35% 30%, #fff 0 20%, var(--ivory) 22%); }
+h2 .num.two { background: var(--sms-red); color: #fff; }
+p { margin: 6px 0 12px; } .quiet { color: var(--ivory-dim); font-size: 14px; }
+.setup { background: rgba(255,255,255,.04); border-radius: 8px; padding: 20px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+label { display: block; font-size: 14px; color: var(--ivory-dim); margin: 12px 0 4px; }
+input, select { width: 100%; padding: 9px 11px; font: 16px var(--body); color: var(--ivory);
+  background: rgba(0,0,0,.32); border: 1px solid rgba(242,236,221,.25); border-radius: 8px; }
+input:focus-visible, select:focus-visible, button:focus-visible, .ball:focus-visible { outline: 3px solid var(--chalk); outline-offset: 2px; }
+.row { display: flex; gap: 8px; align-items: end; } .row > * { flex: 1; } .row > .narrow { flex: 0 0 96px; }
+button { font: 600 16px var(--head); letter-spacing: .02em; padding: 10px 16px; border-radius: 6px; border: 0; cursor: pointer;
+  color: #fff; background: var(--one); box-shadow: 0 2px 0 rgba(0,0,0,.5); }
+button.plain { background: transparent; color: var(--ivory); box-shadow: inset 0 0 0 1px rgba(242,236,221,.45); }
+button.red { background: var(--three); color: var(--ivory); }
+button:disabled { opacity: .45; cursor: default; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.idline { font: 500 15px var(--head); margin-top: 12px; color: var(--ivory-dim); }
+.idline b { color: var(--ivory); letter-spacing: .08em; }
+.note { margin-top: 12px; font-size: 14px; color: var(--ivory-dim); min-height: 1.5em; }
+.note.err { color: #FF9B8A; }
+.otabar { height: 8px; margin-top: 12px; border-radius: 999px; background: rgba(242,236,221,.15); overflow: hidden; }
+.otabar span { display: block; height: 100%; width: 0; background: var(--chalk); transition: width .2s; }
+details { margin-top: 12px; font-size: 14px; color: var(--ivory-dim); } summary { cursor: pointer; }
+
+/* the table: players are balls on the felt */
+.table { position: relative; min-height: 420px; border-radius: 16px; padding: 20px 22px 26px;
+  background: radial-gradient(ellipse at 50% 45%, #1A6B4D 0%, var(--felt-lit) 45%, #0F4532 100%);
+  box-shadow: inset 0 0 0 10px #3B1E11, inset 0 0 0 13px rgba(0,0,0,.4), inset 0 8px 28px rgba(0,0,0,.45); }
+.table::before, .table::after { content: ""; position: absolute; width: 30px; height: 30px; border-radius: 50%; background: #070b09;
+  top: 4px; left: 4px; box-shadow: calc(100% + 0px) 0 0 #070b09; }
+.pocket { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: #060a08; box-shadow: inset 0 3px 6px #000; }
+.p-tl { top: 2px; left: 2px; } .p-tr { top: 2px; right: 2px; } .p-bl { bottom: 2px; left: 2px; } .p-br { bottom: 2px; right: 2px; }
+.p-tm { top: -2px; left: calc(50% - 13px); } .p-bm { bottom: -2px; left: calc(50% - 13px); }
+.table::before, .table::after { display: none; }
+.table h2 { padding: 8px 10px 0; }
+.table > .quiet { padding: 0 10px; }
+.balls { display: flex; flex-wrap: wrap; gap: 26px 30px; padding: 26px 14px 8px; align-items: flex-start; }
+.ball { all: unset; cursor: pointer; display: grid; justify-items: center; gap: 8px; width: 112px; text-align: center; }
+.ball .sphere { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; position: relative;
+  box-shadow: inset -8px -10px 18px rgba(0,0,0,.45), 0 6px 10px rgba(0,0,0,.4); transition: transform .15s; }
+.ball .sphere::after { content: ""; position: absolute; top: 12px; left: 16px; width: 18px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.55); filter: blur(1px); }
+.ball .disc { width: 36px; height: 36px; border-radius: 50%; background: var(--ivory); color: #121212; display: grid; place-items: center; font: 700 17px var(--head); }
+.ball .who { font: 600 16px/1.15 var(--head); color: var(--ivory); max-width: 112px; overflow-wrap: anywhere; }
+.ball .what { font-size: 13px; color: var(--ivory-dim); }
+.ball:hover .sphere, .ball:focus-visible .sphere { transform: translateY(-3px); }
+.ball[aria-disabled="true"] { cursor: default; opacity: .55; } .ball[aria-disabled="true"]:hover .sphere { transform: none; }
+.empty { padding: 50px 14px; color: var(--ivory-dim); max-width: 48ch; }
+.panel { margin: 18px 10px 0; padding: 16px 18px; border-radius: 12px; background: rgba(0,0,0,.30); max-width: 64ch; }
+.panel h3 { margin: 0 0 4px; font: 600 20px var(--head); }
+.panel .actions { margin-top: 10px; }
+.secure { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 4px 12px; border-radius: 999px; font-weight: 600; font-size: 15px; }
+.secure.ok { background: rgba(72,209,122,.16); color: #8FE6AE; }
+.secure.wait { background: rgba(244,180,0,.14); color: #F5D376; }
+.secure.warn { background: rgba(255,155,138,.16); color: #FFB4A6; }
+.verify { margin-top: 8px; font-size: 14px; color: var(--ivory-dim); }
+.verify .code { display: inline-block; margin: 6px 0; padding: 6px 14px; border-radius: 8px; background: rgba(0,0,0,.35);
+  font: 600 22px var(--head); letter-spacing: .08em; color: var(--ivory); }
+.cue-in { animation: cue .5s ease-out; }
+@keyframes cue { from { transform: translateX(-14px); opacity: .2; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cue-in { animation: none; } .ball .sphere { transition: none; } }
+.playon { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+.playon label { margin: 0; cursor: pointer; position: relative; }
+.playon input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; padding: 0; }
+.playon span { display: block; padding: 10px 12px; border-radius: 10px; font: 600 16px/1.2 var(--head); color: var(--ivory);
+  box-shadow: inset 0 0 0 1px rgba(242,236,221,.3); background: rgba(0,0,0,.18); }
+.playon small { display: block; font: 13px var(--body); color: var(--ivory-dim); margin-top: 2px; }
+.playon input:checked + span { background: var(--one); color: #fff; box-shadow: none; }
+.playon input:checked + span small { color: #ffd6dc; }
+.playon input:focus-visible + span { outline: 3px solid var(--chalk); outline-offset: 2px; }
+.keys { border-collapse: collapse; margin: 6px 0 10px; font-size: 14px; }
+.keys th { text-align: left; font: 600 14px var(--head); padding: 3px 18px 3px 0; color: var(--ivory); }
+.keys td { color: var(--ivory-dim); padding: 3px 0; }
+.screen { grid-column: 1 / -1; }
+.tv { position: relative; background: #050505; border-radius: 10px; padding: 14px; box-shadow: inset 0 0 0 3px #222, 0 8px 22px rgba(0,0,0,.45); border-top: 6px solid var(--sms-red);
+  display: grid; place-items: center; }
+.tv canvas { width: min(100%, 768px); aspect-ratio: 4 / 3; image-rendering: pixelated; background: #000; border-radius: 6px; display: block; }
+.tv .power { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.tvnote { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; color: var(--ivory-dim); font-size: 14px; pointer-events: none; }
+.tvbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font: 500 15px var(--head); }
+.tvbar .grow { flex: 1; }
+.led { width: 11px; height: 11px; border-radius: 50%; background: #333; box-shadow: 0 0 0 2px rgba(0,0,0,.3); }
+.led.on { background: #48D17A; box-shadow: 0 0 8px #48D17A; } .led.mid { background: var(--one); } .led.low { background: #7a5a10; }
+button.small { padding: 6px 12px; font-size: 14px; }
+label.rom { position: relative; display: inline-block; margin: 0; padding: 6px 12px; border-radius: 999px; font: 600 14px var(--head); color: var(--ivory); cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(242,236,221,.45); }
+label.rom input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.rom:focus-within { outline: 3px solid var(--chalk); outline-offset: 2px; }
+.tv:fullscreen canvas { width: auto; height: 100vh; }
+.rewards { grid-column: 1 / -1; background: rgba(0,0,0,.22); border-radius: 14px; padding: 20px; }
+h2 .num.three { background: #C8102E; color: var(--ivory); }
+.rsave { margin: 14px 0 6px; font: 600 18px var(--head); }
+.rlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+.rlist li { font-size: 14px; color: var(--ivory-dim); padding: 4px 0 4px 26px; position: relative; }
+.rlist li::before { content: ""; position: absolute; left: 4px; top: 8px; width: 12px; height: 12px; border-radius: 50%; background: #333; }
+.rlist li.got { color: var(--ivory); } .rlist li.got::before { background: var(--one); box-shadow: 0 0 6px var(--one); }
+.rlist li.new { color: var(--ivory); font-weight: 600; } .rlist li.new::before { background: #48D17A; box-shadow: 0 0 8px #48D17A; }
+.rlist li small { display: block; color: var(--ivory-dim); font-weight: 400; }
+footer { padding: 0 32px 24px; font-size: 13px; color: var(--ivory-dim); }
+footer a { color: var(--chalk); }
+</style>
+</head>
+<body>
+<div class="frame">
+  <header>
+    <div>
+      <h1>Neo-Pool <span class="md">MS</span> Link<span class="stripe"></span></h1>
+      <div class="byline">Play Neo-Pool on two Master Systems over the internet, by TSS Studios</div>
+    </div>
+    <div class="conn" role="status"><span class="dot" id="srvDot"></span><span id="srvText">Connecting to the lobby...</span></div>
+  </header>
+  <main>
+    <section class="setup" aria-labelledby="h-setup">
+      <h2 id="h-setup"><span class="num">1</span>How you play</h2>
+      <div class="playon" role="radiogroup" aria-label="Play on">
+        <label><input type="radio" name="playon" value="md" id="pMd" checked><span>Master System<small>with a Pico adapter in port 2</small></span></label>
+        <label><input type="radio" name="playon" value="web" id="pWeb"><span>This browser<small>the game runs here</small></span></label>
+      </div>
+      <label for="fName">Your name</label>
+      <input id="fName" maxlength="16" autocomplete="nickname" placeholder="ACE">
+      <div id="webSetup" hidden>
+        <p class="quiet">Neo-Pool SMS runs in this page, with a Neo-Pool adapter built into port 2. Players on a Master System and players in a browser can play each other.</p>
+        <table class="keys" aria-label="Controls">
+          <tr><th>D-pad</th><td>arrow keys</td></tr>
+          <tr><th>Button 1</th><td>Z</td></tr>
+          <tr><th>Button 2</th><td>X</td></tr>
+          <tr><th>Pause</th><td>Enter</td></tr>
+        </table>
+        <p class="quiet">A game controller works too: plug it in and press a button.</p>
+        <div class="idline">Browser adapter ID <b id="vaidText">--------</b></div>
+      </div>
+      <div id="mdSetup">
+      <p class="quiet">Set up your Pico once. Your Wi-Fi password goes into the adapter's file only: it is not stored here or sent anywhere.</p>
+      <p class="quiet">One adapter does it all: the same firmware plays Neo-Pool on the Master System and the Mega Drive and the Media Centres' radio. If yours is already set up on Neo-Pool MD Link, it's ready here too once it has this firmware (make the file again, or update it over Wi-Fi).</p>
+      <label for="fBoard">Your Pico</label>
+      <select id="fBoard"></select>
+      <label for="fSsid">Wi-Fi name</label>
+      <input id="fSsid" maxlength="32" autocomplete="off">
+      <label for="fPass">Wi-Fi password</label>
+      <input id="fPass" type="password" maxlength="64" autocomplete="new-password">
+      <div class="idline">Adapter ID <b id="aidText">--------</b></div>
+      <div class="actions">
+        <button id="bMake">Make my adapter file</button>
+        <button class="plain" id="bWrite" hidden>Write it to the Pico</button>
+      </div>
+      <div class="note" id="setupNote" role="status"></div>
+      <details>
+        <summary>How to put it on the adapter</summary>
+        <p><b>In Chrome or Edge:</b> plug the Pico into this PC with a USB lead and press "Write it to the Pico". If it already has the adapter firmware, the page restarts it as a USB drive by itself (choose its port the first time); then press the button again and choose the drive (named <b id="driveName">RP2350</b>). If Windows opens the drive in a File Explorer window, minimise it and come back here. A brand-new Pico: hold its BOOTSEL button while you plug it in, then press the button and choose the drive.</p>
+        <p><b>Any browser:</b> hold the Pico's BOOTSEL button while you plug it in, and drag the file onto the drive it opens as. The Pico restarts by itself with the new file.</p>
+        <p>Its light then shows how it's doing: a blink every 2 seconds means it's ready, and you can pair it here. It goes in the Master System's <b>control port 2</b> (a Mega Drive in Master System mode works too).</p>
+        <p>Made your adapter file before secure pairing came in? Make it again and put it on the Pico: older files can't take part (the light flickers fast).</p>
+      </details>
+      <details id="otaBox">
+        <summary>Update the adapter over Wi-Fi</summary>
+        <p>Pico 2 W only. This sends the page's firmware to your adapter through the message server, so it can stay plugged into the console. The adapter keeps its old firmware as well, and goes back to it by itself if the new one can't get back online within 2 minutes.</p>
+        <p>The first time, the adapter needs its file from "Make my adapter file" put on over USB once more: that file gives it room for two copies of the firmware.</p>
+        <div class="actions">
+          <button id="bOta" type="button">Update over Wi-Fi</button>
+          <button class="plain" id="bOtaStop" type="button" hidden>Cancel</button>
+        </div>
+        <div class="otabar" id="otaBar" hidden><span id="otaFill"></span></div>
+        <div class="note" id="otaNote" role="status"></div>
+      </details>
+      <details>
+        <summary>More settings</summary>
+        <label for="fAid">Adapter code: the adapter's ID and its secret key. To use this adapter from another computer, copy this code into the same box there. Keep it to yourself.</label>
+        <div class="row"><input id="fAid" maxlength="41" spellcheck="false" autocomplete="off"><button class="plain narrow" id="bNewAid" type="button">New</button></div>
+        <label for="fWsec">Wi-Fi security</label>
+        <select id="fWsec"></select>
+        <label for="fCountry">Wi-Fi country (sets the channels the adapter may use; "Other" if yours isn't listed)</label>
+        <select id="fCountry"></select>
+        <label for="fBroker">Message server</label>
+        <select id="fBroker"></select>
+        <label for="fFw">Firmware file (if the page can't load <span id="fwName">npl_adapter.uf2</span> by itself)</label>
+        <input id="fFw" type="file" accept=".uf2">
+      </details>
+      </div>
+    </section>
+
+    <section class="table" aria-labelledby="h-table">
+      <span class="pocket p-tl"></span><span class="pocket p-tr"></span><span class="pocket p-bl"></span><span class="pocket p-br"></span><span class="pocket p-tm"></span><span class="pocket p-bm"></span>
+      <h2 id="h-table"><span class="num two">2</span>Find a player</h2>
+      <p class="quiet" id="myAdapterLine">Your adapter: not seen yet.</p>
+      <div id="panel"></div>
+      <div class="balls" id="balls" aria-live="polite"></div>
+    </section>
+
+    <section class="screen" id="screenSec" aria-label="Neo-Pool" hidden>
+      <div class="tv">
+        <canvas id="emuCanvas" width="256" height="192"></canvas>
+        <button class="power" id="bPower" type="button">Switch on</button>
+        <div class="tvnote" id="emuNote" role="status"></div>
+      </div>
+      <div class="tvbar">
+        <span class="led" id="vLed" title="The browser adapter's light"></span><span id="vText">Adapter: off</span>
+        <span class="grow"></span>
+        <button class="plain small" id="bMute" type="button" aria-pressed="false">Sound on</button>
+        <button class="plain small" id="bReset" type="button">Reset</button>
+        <button class="plain small" id="bFull" type="button">Full screen</button>
+        <label class="plain small rom">Game file<input id="fRom" type="file" accept=".sms"></label>
+      </div>
+    </section>
+  </main>
+  <footer>On a Mega Drive? <a href="https://thesegashop.github.io/Neo-Pool-MD/">Neo-Pool MD Link</a>.<br>
+    Players and moves pass through a free public message server, where others could see them. Use a name you're happy to share. Your Wi-Fi details never leave your adapter.
+    Pairings are secured automatically: each pair of adapters signs its messages with a key only those two players' pages worked out, so nobody else can join in or change a move.
+    <br>The browser version runs on <a href="https://github.com/ekeeke/Genesis-Plus-GX">Genesis Plus GX</a> by Charles MacDonald and Eke-Eke (free for non-commercial use).</footer>
+</div>
+
+<script id="core">
+/* ---- the page's logic, kept apart from the page so it can be tested (tests/web_test.mjs) ---- */
+var NPL = (function () {
+  "use strict";
+  var PREFIX = "neopoolmd/v1/";              /* the adapters' topics: the same server, firmware and adapters as Neo-Pool MD */
+  var LOBBY = "lobbyms", INBOX = "inboxms";   /* the Master System's own lobby (Neo-Pool MD's: lobby/, inbox/) */
+  var BROKERS = {
+    emqx:   { name: "EMQX public (broker.emqx.io)", wss: "wss://broker.emqx.io:8084/mqtt", host: "broker.emqx.io", port: 1883 },
+    hivemq: { name: "HiveMQ public (broker.hivemq.com)", wss: "wss://broker.hivemq.com:8884/mqtt", host: "broker.hivemq.com", port: 1883 }
+  };
+  var enc = new TextEncoder(), dec = new TextDecoder();
+  function utf8(s) { return enc.encode(s); }
+  function rand(n, abc) {
+    var a = new Uint8Array(n), s = "";
+    crypto.getRandomValues(a);
+    for (var i = 0; i < n; i++) s += abc[a[i] % abc.length];
+    return s;
+  }
+  function newAdapterId() { return rand(8, "0123456789abcdef"); }
+  function newRoom() { return rand(10, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"); }
+  function newUid() { return rand(12, "abcdefghijkmnpqrstuvwxyz23456789"); }
+  function randBytes(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+  function toHex(u) { var s = ""; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? "0" : "") + u[i].toString(16); return s; }
+  function fromHex(h) { var u = new Uint8Array(h.length >> 1); for (var i = 0; i < u.length; i++) u[i] = parseInt(h.substr(2 * i, 2), 16); return u; }
+  function cat() {
+    var parts = Array.prototype.slice.call(arguments).map(function (x) { return typeof x === "string" ? utf8(x) : x; }), n = 0, at = 0;
+    parts.forEach(function (x) { n += x.length; });
+    var u = new Uint8Array(n); parts.forEach(function (x) { u.set(x, at); at += x.length; });
+    return u;
+  }
+  function be32(v) { return new Uint8Array([v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255]); }
+
+  /* ---- the link's message security: the same as adapter/npl_sec.c (read its header for the formats; the tests
+   * check the two against each other). SHA-256 and HMAC here are plain and synchronous, so the emulator's
+   * per-frame messages need no promises; only the pairing's key exchange (ECDH) uses the browser's crypto. ---- */
+  var SHA_K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+    0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+  function sha256(msg) {
+    var n = msg.length, total = ((n + 9 + 63) >> 6) << 6, p = new Uint8Array(total), w = new Uint32Array(64);
+    p.set(msg); p[n] = 0x80;
+    var bits = n * 8; for (var i = 0; i < 8; i++) p[total - 1 - i] = Math.floor(bits / Math.pow(2, 8 * i)) & 255;
+    var h = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+    function ror(x, k) { return (x >>> k) | (x << (32 - k)); }
+    for (var o = 0; o < total; o += 64) {
+      for (i = 0; i < 16; i++) w[i] = (p[o + 4 * i] << 24) | (p[o + 4 * i + 1] << 16) | (p[o + 4 * i + 2] << 8) | p[o + 4 * i + 3];
+      for (i = 16; i < 64; i++) {
+        var s0 = ror(w[i - 15], 7) ^ ror(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = ror(w[i - 2], 17) ^ ror(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (i = 0; i < 64; i++) {
+        var t1 = (hh + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) | 0;
+        var t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+    }
+    var out = new Uint8Array(32);
+    for (i = 0; i < 8; i++) { out[4 * i] = h[i] >>> 24; out[4 * i + 1] = h[i] >>> 16 & 255; out[4 * i + 2] = h[i] >>> 8 & 255; out[4 * i + 3] = h[i] & 255; }
+    return out;
+  }
+  function hmac(key) {                                     /* hmac(key, part, part...): parts are bytes or strings */
+    var k = new Uint8Array(64); k.set(key.length > 64 ? sha256(key) : key);
+    var ip = new Uint8Array(64), op = new Uint8Array(64);
+    for (var i = 0; i < 64; i++) { ip[i] = k[i] ^ 0x36; op[i] = k[i] ^ 0x5c; }
+    var msg = cat.apply(null, Array.prototype.slice.call(arguments, 1));
+    return sha256(cat(op, sha256(cat(ip, msg))));
+  }
+  function same(a, b) { if (!a || !b || a.length !== b.length) return false; var d = 0; for (var i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; }
+  var lastCtr = 0;
+  var giftRooms = {};              /* rooms this page made for sending rewards: not pairings (the lobby ignores them) */
+  function nextCtr() { lastCtr = Math.max(Math.floor(Date.now() / 1000), lastCtr + 1); return lastCtr; }   /* the page's clock, never twice */
+  var Sec = {
+    ROOM_TAG: 12,
+    ctlSeal: function (key, id, ctr, nonce, room, rk) {
+      room = room || ""; var pt = cat(new Uint8Array([room.length]), room, room ? rk : new Uint8Array(0));
+      var head = cat(new Uint8Array([75, 1]), be32(ctr), nonce);
+      for (var off = 0, blk = 0; off < pt.length; off += 32, blk++) {
+        var ks = hmac(key, "NPLE", head.subarray(1), new Uint8Array([blk]));
+        for (var i = 0; i < 32 && off + i < pt.length; i++) pt[off + i] ^= ks[i];
+      }
+      var body = cat(head, pt);
+      return cat(body, hmac(key, "NPLT", id, body).subarray(0, 16));
+    },
+    ctlOpen: function (key, id, m) {                       /* {ctr, room, rk} or null */
+      if (!m || m.length < 31 || m.length > 79 || m[0] !== 75 || m[1] !== 1) return null;
+      var body = m.subarray(0, m.length - 16);
+      if (!same(hmac(key, "NPLT", id, body).subarray(0, 16), m.subarray(m.length - 16))) return null;
+      var pt = m.slice(14, m.length - 16), head = m.subarray(0, 14);
+      for (var off = 0, blk = 0; off < pt.length; off += 32, blk++) {
+        var ks = hmac(key, "NPLE", head.subarray(1), new Uint8Array([blk]));
+        for (var i = 0; i < 32 && off + i < pt.length; i++) pt[off + i] ^= ks[i];
+      }
+      var rn = pt[0];
+      if (rn > 16 || pt.length !== 1 + rn + (rn ? 32 : 0)) return null;
+      var room = dec.decode(pt.subarray(1, 1 + rn));
+      if (rn && !/^[A-Z0-9]+$/.test(room)) return null;
+      return { ctr: ((m[2] << 24) | (m[3] << 16) | (m[4] << 8) | m[5]) >>> 0, room: room, rk: rn ? pt.slice(1 + rn) : null };
+    },
+    ack: function (key, id, ctr, room) { var c = be32(ctr); return cat(new Uint8Array([65, 1]), c, hmac(key, "NPLA", id, c, room || "").subarray(0, 16)); },
+    roomTag: function (rk, sender, m) { return hmac(rk, "NPLR", sender, m).subarray(0, 12); },
+    roomSign: function (rk, sender, m) { return cat(m, Sec.roomTag(rk, sender, m)); },
+    roomOpen: function (rk, sender, w) {                   /* the message without its tag, or null */
+      if (!rk || !w || w.length <= 12) return null;
+      var m = w.subarray(0, w.length - 12);
+      return same(Sec.roomTag(rk, sender, m), w.subarray(w.length - 12)) ? m.slice() : null;
+    }
+  };
+
+  /* ---- the pairing's key exchange: each browser has one ECDH key (P-256) of its own, kept in its storage. The
+   * challenger sends a commitment (a hash of its public key) with the challenge, the other player answers with
+   * their public key, then the challenger reveals its own: a server in the middle can't pick keys that make the
+   * two players' check codes agree. Both sides get the same shared secret, and from it the room key (one per
+   * room) and the check code ("CUE 7 RACK") the players can read out to each other. ---- */
+  var CODE_WORDS = ["CUE", "RACK", "BALL", "SPOT", "BREAK", "POCKET", "RAIL", "CHALK", "BANK", "KISS", "DRAW", "SCREW", "SPIN", "SAFE", "SHOT", "TABLE",
+                    "CLOTH", "BAIZE", "FRAME", "RUN", "SNOOKER", "MASSE", "JUMP", "STRIPE", "SOLID", "EIGHT", "NINE", "BLACK", "RED", "YELLOW", "BLUE", "GREEN",
+                    "PINK", "BROWN", "WHITE", "CORNER", "MIDDLE", "LAG", "PUSH", "FOUL", "SCRATCH", "TIP", "FERRULE", "BUTT", "BRIDGE", "REST", "SPIDER", "SWAN",
+                    "LEGEND", "HUSTLE", "CLEAR", "DOUBLE", "PLANT", "SET", "COMBO", "NAP", "SLATE", "DIAMOND", "APEX", "TRIANGLE", "LEAVE", "STUN", "ROLL", "DROP"];
+  function b64u(u) { var s = ""; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function unb64u(s) { var b = atob(String(s).replace(/-/g, "+").replace(/_/g, "/")), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  var EC = { name: "ECDH", namedCurve: "P-256" };
+  var Keys = {
+    ok: function () { return !!(typeof crypto !== "undefined" && crypto.subtle); },
+    make: function () {                                    /* {pub, priv, jwk}: jwk is what the page stores */
+      return crypto.subtle.generateKey(EC, true, ["deriveBits"]).then(function (kp) {
+        return Promise.all([crypto.subtle.exportKey("raw", kp.publicKey), crypto.subtle.exportKey("jwk", kp.privateKey)])
+          .then(function (r) { return { pub: b64u(new Uint8Array(r[0])), priv: kp.privateKey, jwk: r[1] }; });
+      });
+    },
+    load: function (jwk) {
+      var pubJwk = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, ext: true };
+      return Promise.all([crypto.subtle.importKey("jwk", jwk, EC, true, ["deriveBits"]), crypto.subtle.importKey("jwk", pubJwk, EC, true, [])])
+        .then(function (r) { return crypto.subtle.exportKey("raw", r[1]).then(function (raw) { return { pub: b64u(new Uint8Array(raw)), priv: r[0], jwk: jwk }; }); });
+    },
+    commit: function (pub) { return toHex(sha256(utf8("NPL1 commit " + pub))).slice(0, 32); },
+    derive: function (priv, peerPub, room) {               /* {rk, code} */
+      var raw; try { raw = unb64u(peerPub); } catch (e) { return Promise.reject(new Error("bad key")); }
+      if (raw.length !== 65 || raw[0] !== 4) return Promise.reject(new Error("bad key"));
+      return crypto.subtle.importKey("raw", raw, EC, false, []).then(function (pk) {
+        return crypto.subtle.deriveBits({ name: "ECDH", public: pk }, priv, 256);
+      }).then(function (bits) {
+        var shared = new Uint8Array(bits), c = sha256(cat("NPL1 code ", shared));
+        return { rk: sha256(cat("NPL1 room ", shared, room)),
+                 code: CODE_WORDS[c[0] & 63] + " " + (c[1] % 10) + " " + CODE_WORDS[c[2] & 63] };
+      });
+    }
+  };
+
+  /* ---- a small MQTT 3.1.1 client over a WebSocket ---- */
+  function topicMatch(filter, topic) {
+    var f = filter.split("/"), t = topic.split("/");
+    for (var i = 0; i < f.length; i++) {
+      if (f[i] === "#") return true;
+      if (i >= t.length) return false;
+      if (f[i] !== "+" && f[i] !== t[i]) return false;
+    }
+    return f.length === t.length;
+  }
+  function Mqtt(WS) {
+    this.WS = WS; this.ws = null; this.buf = new Uint8Array(0); this.pid = 1; this.connected = false;
+    this.onconnect = function () {}; this.onclose = function () {}; this.onmessage = function () {};
+  }
+  function lenBytes(n) { var o = []; do { var b = n % 128; n = Math.floor(n / 128); o.push(n > 0 ? b | 128 : b); } while (n > 0); return o; }
+  function str(s) { var b = typeof s === "string" ? utf8(s) : s; return [b.length >> 8, b.length & 255].concat(Array.from(b)); }
+  function packet(type, body) { return new Uint8Array([type].concat(lenBytes(body.length), body)); }
+  Mqtt.prototype.connect = function (url, o) {
+    var self = this;
+    var ws = this.ws = new this.WS(url, "mqtt");
+    ws.binaryType = "arraybuffer";
+    ws.onopen = function () {
+      var flags = 0x02, body = [0, 4, 77, 81, 84, 84, 4];
+      if (o.will) flags |= 0x04 | ((o.will.qos || 0) << 3) | (o.will.retain ? 0x20 : 0);
+      body.push(flags, (o.keepalive || 30) >> 8, (o.keepalive || 30) & 255);
+      body = body.concat(str(o.clientId));
+      if (o.will) body = body.concat(str(o.will.topic), str(typeof o.will.payload === "string" ? utf8(o.will.payload) : o.will.payload));
+      ws.send(packet(0x10, body));
+      self.ping = setInterval(function () { if (self.connected) self.raw(new Uint8Array([0xC0, 0])); }, ((o.keepalive || 30) * 1000) / 2);
+    };
+    ws.onmessage = function (ev) {
+      var d = new Uint8Array(ev.data), b = new Uint8Array(self.buf.length + d.length);
+      b.set(self.buf); b.set(d, self.buf.length); self.buf = b;
+      self.parse();
+    };
+    ws.onclose = function () { clearInterval(self.ping); var was = self.connected; self.connected = false; self.onclose(was); };
+    ws.onerror = function () {};
+  };
+  Mqtt.prototype.raw = function (p) { try { if (this.ws && this.ws.readyState === 1) this.ws.send(p); } catch (e) {} };
+  Mqtt.prototype.parse = function () {
+    for (;;) {
+      var b = this.buf; if (b.length < 2) return;
+      var mul = 1, len = 0, i = 1, c;
+      do { if (i >= b.length) return; c = b[i++]; len += (c & 127) * mul; mul *= 128; } while (c & 128);
+      if (b.length < i + len) return;
+      var type = b[0] >> 4, flags = b[0] & 15, body = b.subarray(i, i + len);
+      this.buf = b.slice(i + len);
+      if (type === 2) { if (body[1] === 0) { this.connected = true; this.onconnect(); } else this.ws.close(); }
+      else if (type === 3) {
+        var tl = (body[0] << 8) | body[1], topic = dec.decode(body.subarray(2, 2 + tl)), at = 2 + tl, qos = (flags >> 1) & 3;
+        if (qos > 0) { this.raw(new Uint8Array([0x40, 2, body[at], body[at + 1]])); at += 2; }
+        this.onmessage(topic, body.slice(at), (flags & 1) === 1);
+      }
+    }
+  };
+  Mqtt.prototype.subscribe = function (filter) {
+    var id = this.pid = (this.pid % 65535) + 1;
+    this.raw(packet(0x82, [id >> 8, id & 255].concat(str(filter), [0])));
+  };
+  Mqtt.prototype.unsubscribe = function (filter) {
+    var id = this.pid = (this.pid % 65535) + 1;
+    this.raw(packet(0xA2, [id >> 8, id & 255].concat(str(filter))));
+  };
+  Mqtt.prototype.publish = function (topic, payload, retain) {
+    var p = typeof payload === "string" ? utf8(payload) : (payload || new Uint8Array(0));
+    this.raw(packet(0x30 | (retain ? 1 : 0), str(topic).concat(Array.from(p))));
+  };
+  Mqtt.prototype.close = function (clean) {
+    if (clean) this.raw(new Uint8Array([0xE0, 0]));
+    try { this.ws.close(); } catch (e) {}
+  };
+
+  /* ---- the adapter's settings block and its UF2 (adapter/pico/config.h) ---- */
+  var CONFIG_MAGIC = 0x414C504E, CONFIG_VERSION = 3, FLASH = 0x10000000, CONFIG_SIZE = 220;
+  var RP2350_ARM_S = 0xE48BFF59, RP2040 = 0xE48BFF56, ABSOLUTE = 0xE48BFF57;
+  /* the boards: each has its own firmware build (both made by the GitHub workflow) and its own flash size, and the
+     settings go in the last 4 KB of it (config.h) */
+  var BOARDS = {
+    pico2w: { name: "Pico 2 W", fam: RP2350_ARM_S, flash: 4 * 1024 * 1024, fw: "npl_adapter.uf2", drive: "RP2350" },
+    picow:  { name: "Pico W", fam: RP2040, flash: 2 * 1024 * 1024, fw: "npl_adapter_picow.uf2", drive: "RPI-RP2" }
+  };
+  function configAddr(board) { return FLASH + (BOARDS[board] || BOARDS.pico2w).flash - 4096; }
+  var CONFIG_ADDR = configAddr("pico2w");
+  var WSEC = [["0", "Automatic (recommended)"], ["1", "WPA2 only"], ["2", "WPA3 only"]];   /* config.h WSEC_* */
+  /* the Wi-Fi countries the adapter's driver knows (same codes as NPL_COUNTRY_CODES in adapter/pico/config.h);
+     XX = worldwide. Written at byte 5 of the settings block. */
+  var COUNTRIES = [["XX", "Other / worldwide"], ["GB", "United Kingdom"], ["US", "United States"], ["CA", "Canada"], ["AU", "Australia"],
+    ["NZ", "New Zealand"], ["DE", "Germany"], ["FR", "France"], ["ES", "Spain"], ["IT", "Italy"], ["NL", "Netherlands"], ["BE", "Belgium"],
+    ["AT", "Austria"], ["CH", "Switzerland"], ["SE", "Sweden"], ["NO", "Norway"], ["DK", "Denmark"], ["FI", "Finland"], ["PL", "Poland"],
+    ["PT", "Portugal"], ["CZ", "Czech Republic"], ["GR", "Greece"], ["HU", "Hungary"], ["TR", "Turkey"], ["ZA", "South Africa"],
+    ["JP", "Japan"], ["KR", "South Korea"], ["CN", "China"], ["HK", "Hong Kong"], ["TW", "Taiwan"], ["SG", "Singapore"], ["IN", "India"],
+    ["BR", "Brazil"], ["MX", "Mexico"]];
+  function countryOk(c) { return COUNTRIES.some(function (x) { return x[0] === c; }); }
+  function configBlock(c) {
+    var b = new Uint8Array(256).fill(0xFF), v = new DataView(b.buffer);
+    b.fill(0, 0, CONFIG_SIZE);
+    v.setUint32(0, CONFIG_MAGIC, true); b[4] = CONFIG_VERSION;
+    var cc = String(c.country || "XX").toUpperCase(); if (!countryOk(cc)) cc = "XX";
+    b[5] = cc.charCodeAt(0); b[6] = cc.charCodeAt(1);      /* b[7] stays 0: NUL */
+    function put(off, n, s) { var u = utf8(s || ""); b.set(u.subarray(0, n - 1), off); }
+    put(8, 33, c.ssid); put(41, 65, c.pass); put(106, 64, c.broker);
+    v.setUint16(170, c.port || 1883, true);
+    put(172, 9, c.id); put(181, 17, c.name);
+    b[198] = c.wsec >= 0 && c.wsec <= 2 ? c.wsec | 0 : 0;
+    if (c.key) b.set(c.key.subarray(0, 16), 200);            /* the adapter key */
+    var sum = 0; for (var i = 0; i < 216; i++) sum = (sum + b[i]) >>> 0;
+    v.setUint32(216, sum, true);
+    return b;
+  }
+  var UF2_M0 = 0x0A324655, UF2_M1 = 0x9E5D5157, UF2_END = 0x0AB16F30, UF2_FAMILY = 0x2000;
+  function uf2Blocks(data) {
+    if (data.length % 512) throw new Error("That isn't a UF2 file.");
+    var out = [];
+    for (var o = 0; o < data.length; o += 512) {
+      var v = new DataView(data.buffer, data.byteOffset + o, 512);
+      if (v.getUint32(0, true) !== UF2_M0 || v.getUint32(4, true) !== UF2_M1 || v.getUint32(508, true) !== UF2_END) throw new Error("That isn't a UF2 file.");
+      var size = v.getUint32(16, true);
+      out.push({ flags: v.getUint32(8, true), addr: v.getUint32(12, true), size: size, no: v.getUint32(20, true),
+                 num: v.getUint32(24, true), fam: v.getUint32(28, true), data: data.slice(o + 32, o + 32 + size) });
+    }
+    return out;
+  }
+  function uf2Pack(blocks) {
+    var out = new Uint8Array(blocks.length * 512);
+    blocks.forEach(function (b, k) {
+      var v = new DataView(out.buffer, k * 512, 512);
+      v.setUint32(0, UF2_M0, true); v.setUint32(4, UF2_M1, true); v.setUint32(8, b.flags, true); v.setUint32(12, b.addr, true);
+      v.setUint32(16, b.data.length, true); v.setUint32(20, b.no, true); v.setUint32(24, b.num, true); v.setUint32(28, b.fam, true);
+      out.set(b.data, k * 512 + 32); v.setUint32(508, UF2_END, true);
+    });
+    return out;
+  }
+  /* The Pico 2 W's file has the two-slot layout for updates over Wi-Fi (adapter/pico/make_ab_uf2.py): every block is
+     "absolute" (written where it says): the partition table at the start, the firmware in slot A. The settings
+     block goes in as an absolute block too. An older file (RP2350 blocks from 0x10000000, no layout) still works
+     the old way. Blocks flagged as extensions (the boot ROM's "ignore me" blocks) are kept in front as they are. */
+  var SLOT_A = 0x2000, SLOT_SIZE = 1536 * 1024;              /* adapter/npl_ota.h OTA_SLOT_A, OTA_SLOT_SIZE */
+  function isExt(b) { return (b.flags & 0x8000) !== 0; }
+  function hasLayout(blocks) { return blocks.some(function (b) { return b.fam === ABSOLUTE && !isExt(b) && b.addr === FLASH; }); }
+  function buildUf2(firmware, page, board) {
+    var bd = BOARDS[board] || BOARDS.pico2w, fam = bd.fam, at = configAddr(board), blocks = uf2Blocks(firmware);
+    if (fam === RP2350_ARM_S && hasLayout(blocks)) fam = ABSOLUTE;
+    if (!blocks.some(function (b) { return (b.flags & UF2_FAMILY) && b.fam === fam; })) {
+      var other = fam === RP2040 ? BOARDS.pico2w : BOARDS.picow;
+      throw new Error(blocks.some(function (b) { return b.fam === other.fam || (other.fam === RP2350_ARM_S && hasLayout(blocks)); }) ?
+        "That firmware is for the " + other.name + ", not the " + bd.name + ". Use " + bd.fw + "." : "That firmware isn't for the " + bd.name + ". Use " + bd.fw + ".");
+    }
+    var main = blocks.filter(function (b) { return b.fam === fam && !(fam === ABSOLUTE && isExt(b)) && !(b.addr >= at && b.addr < at + 4096); });
+    if (!main.length) throw new Error("That UF2 has no firmware in it.");
+    if (Math.max.apply(null, main.map(function (b) { return b.addr + b.size; })) > at) throw new Error("That firmware is too big for the adapter.");
+    main.push({ flags: UF2_FAMILY, addr: at, size: 256, no: 0, num: 0, fam: fam, data: page });
+    main.forEach(function (b, i) { b.no = i; b.num = main.length; });
+    return uf2Pack(blocks.filter(function (b) { return main.indexOf(b) < 0 && !(b.fam === fam && b.addr >= at && b.addr < at + 4096); }).concat(main));
+  }
+  /* the firmware image a Wi-Fi update sends: slot A's part of the layout file (or an older file's blocks from
+     0x10000000), and the build name the firmware carries ("NPL-BUILD:<build>", adapter/pico/main.c) */
+  function fwImage(file) {
+    var blocks = uf2Blocks(file), base, fam;
+    if (hasLayout(blocks)) { base = FLASH + SLOT_A; fam = ABSOLUTE; }
+    else if (blocks.some(function (b) { return b.fam === RP2350_ARM_S; })) { base = FLASH; fam = RP2350_ARM_S; }
+    else throw new Error("That firmware isn't for the Pico 2 W: only a Pico 2 W can be updated over Wi-Fi.");
+    var mine = blocks.filter(function (b) { return b.fam === fam && !isExt(b) && b.addr >= base && b.addr < base + SLOT_SIZE; });
+    if (!mine.length) throw new Error("That UF2 has no firmware in it.");
+    var end = Math.max.apply(null, mine.map(function (b) { return b.addr + b.size; })) - base, img = new Uint8Array(end).fill(0xFF);
+    mine.forEach(function (b) { img.set(b.data, b.addr - base); });
+    var tag = utf8("NPL-BUILD:"), build = "";
+    outer: for (var i = 0; i + tag.length < img.length; i++) {
+      for (var k = 0; k < tag.length; k++) if (img[i + k] !== tag[k]) continue outer;
+      for (var j = i + tag.length; j < img.length && img[j] && build.length < 23; j++) build += String.fromCharCode(img[j]);
+      break;
+    }
+    return { image: img, build: build || "unknown" };
+  }
+
+  /* ---- the lobby: who's here, challenges, pairing two adapters into a room ----
+   * Secure pairing (all automatic): the challenge carries a commitment to the challenger's key, the answer
+   * carries the other player's key, then the challenger reveals its key. Each page works out the same room key
+   * (Keys.derive) and gives it to its own adapter in a control message sealed with that adapter's key; the
+   * adapter's answer on adapter/<id>/ack shows it took it. Anyone else on the server can send messages that
+   * claim to be from a player, but can't stop the real ones arriving: two different keys for one pairing mean
+   * someone is trying to sit in the middle, so the page cancels it ("tampered"). Each page also remembers the
+   * keys of the players it has paired with (o.pins) and says so if one changes.
+   * o: { WebSocket, url, uid, name, aid, akey (the adapter key, 16 bytes), ident ({pub, priv}: this browser's
+   *      key), pins ({get(uid), set(uid, pub)}), peer (a saved pairing), kind, onchange, onevent } */
+  function Lobby(o) {
+    this.o = o; this.WS = o.WebSocket; this.now = o.now || Date.now;
+    this.uid = o.uid; this.name = o.name || "PLAYER"; this.aid = o.aid; this.kind = o.kind === "web" ? "web" : "md";
+    this.akey = o.akey || null; this.ident = o.ident || null;
+    this.pins = o.pins || { get: function () { return null; }, set: function () {} };
+    this.players = new Map();      // uid -> { name, aid, busy, seen }
+    this.invitesIn = new Map();    // uid -> { name, aid, room, c, bad }
+    this.inviteOut = null;         // { to, name, room }
+    this.joining = null;           // we accepted: { peer, room, c, until } until the challenger's key comes
+    this.claim = null;             // the pairing under way or made: { uid, room, pk } (pk null until known)
+    this.room = "";                // this adapter's room, as the server has it
+    this.rk = null;                // its room key
+    this.ctr = 0;                  // the control message we sent (or read back) last
+    this.peer = o.peer || null;    // { uid, name, aid, pk, code, checked }
+    this.sec = { adapter: false, keyChanged: false };   // adapter: our adapter confirmed the current room
+    this.lastAck = null;
+    this.adapter = "unknown"; this.peerAdapter = "unknown";
+    this.connected = false; this.onchange = o.onchange || function () {}; this.onevent = o.onevent || function () {};
+    this.timers = [];
+  }
+  Lobby.prototype.t = function (k) { return PREFIX + k; };
+  Lobby.prototype.start = function () {
+    var self = this;
+    this.stopped = false;
+    var m = this.m = new Mqtt(this.WS);
+    m.onconnect = function () {
+      self.connected = true; self.retry = 1000;
+      m.subscribe(self.t(LOBBY + "/+"));
+      m.subscribe(self.t(INBOX + "/" + self.uid));
+      if (self.aid) ["status", "room", "ack"].forEach(function (k) { m.subscribe(self.t("adapter/" + self.aid + "/" + k)); });
+      if (self.peer && self.peer.aid) m.subscribe(self.t("adapter/" + self.peer.aid + "/status"));
+      self.announce();
+      self.onchange();
+    };
+    m.onclose = function () {
+      self.connected = false; self.onchange();
+      if (!self.stopped) self.timers.push(setTimeout(function () { self.start(); }, self.retry = Math.min((self.retry || 1000) * 2, 30000)));
+    };
+    m.onmessage = function (topic, p, retained) { self.got(topic, p, retained); };
+    m.connect(this.o.url, { clientId: "npl-web-" + this.uid + "-" + rand(4, "0123456789abcdef"), keepalive: 30,
+                            will: { topic: this.t(LOBBY + "/" + this.uid), payload: "", retain: true } });
+    if (!this.ticking) {
+      this.ticking = true;
+      this.timers.push(setInterval(function () { if (self.connected) self.announce(); self.prune(); }, this.o.refreshMs || 30000));
+    }
+  };
+  Lobby.prototype.stop = function () {
+    this.stopped = true;
+    this.timers.forEach(function (t) { clearTimeout(t); clearInterval(t); });
+    this.timers = []; this.ticking = false;
+    if (this.m) { if (this.connected) this.m.publish(this.t(LOBBY + "/" + this.uid), "", true); this.m.close(true); }
+  };
+  Lobby.prototype.announce = function () {
+    if (!this.m || !this.connected) return;
+    this.m.publish(this.t(LOBBY + "/" + this.uid), JSON.stringify({ v: 2, n: this.name, a: this.aid || "", b: this.room || this.rewards ? 1 : 0, k: this.kind, t: this.now() }), true);
+  };
+  Lobby.prototype.prune = function () {
+    var cut = this.now() - (this.o.staleMs || 95000), changed = false, self = this;
+    this.players.forEach(function (p, uid) { if (p.seen < cut) { self.players.delete(uid); changed = true; } });
+    if (this.joining && this.now() > this.joining.until) { var j = this.joining; this.joining = null; this.onevent("failed", { uid: j.peer.uid, name: j.peer.name }); changed = true; }
+    if (changed) this.onchange();
+  };
+  Lobby.prototype.send = function (uid, msg) { msg.f = this.uid; msg.n = this.name; msg.a = this.aid; this.m.publish(this.t(INBOX + "/" + uid), JSON.stringify(msg), false); };
+  /* tell our adapter its room and room key (sealed with its key); "" = unpaired */
+  Lobby.prototype.setRoom = function (room, rk) {
+    this.room = room; this.rk = room ? rk : null; this.sec.adapter = false;
+    if (this.aid && this.akey) {
+      this.ctr = nextCtr();
+      this.m.publish(this.t("adapter/" + this.aid + "/room"), Sec.ctlSeal(this.akey, this.aid, this.ctr, randBytes(8), room, rk), true);
+    }
+    this.announce();
+  };
+  Lobby.prototype.checkAck = function () {
+    var a = this.lastAck;
+    this.sec.adapter = !!(a && this.akey && this.ctr && same(a, Sec.ack(this.akey, this.aid, this.ctr, this.room)));
+  };
+  /* is the pairing secure? "secure", "securing" (our adapter hasn't confirmed yet) or "" (not paired) */
+  Lobby.prototype.security = function () { return !this.room ? "" : this.rk && this.sec.adapter ? "secure" : "securing"; };
+  function clean(s, n) { return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, "").slice(0, n); }
+  function keyOk(pk) { return typeof pk === "string" && /^[A-Za-z0-9_-]{87}$/.test(pk); }   /* a P-256 public key, raw, base64url */
+  Lobby.prototype.got = function (topic, p, retained) {
+    var parts = topic.split("/"), text = dec.decode(p), msg = null;
+    if (parts[2] === LOBBY && parts.length === 4) {
+      var uid = parts[3];
+      if (uid === this.uid) return;
+      if (!text) { if (this.players.delete(uid)) this.onchange(); return; }
+      try { msg = JSON.parse(text); } catch (e) { return; }
+      if (!msg || typeof msg !== "object") return;
+      if (typeof msg.t === "number" && msg.t < this.now() - 15 * 60000) return;   // left over long ago
+      this.players.set(uid, { name: clean(msg.n, 16) || "PLAYER", aid: /^[0-9a-f]{8}$/.test(msg.a) ? msg.a : "", busy: !!msg.b,
+                              kind: msg.k === "web" ? "web" : "md", secure: msg.v >= 2, seen: this.now() });
+      this.onchange();
+    } else if (parts[2] === INBOX && parts[3] === this.uid) {
+      try { msg = JSON.parse(text); } catch (e) { return; }
+      if (!msg || typeof msg.f !== "string") return;
+      var from = clean(msg.f, 24), name = clean(msg.n, 16) || "PLAYER", aid = /^[0-9a-f]{8}$/.test(msg.a) ? msg.a : "", room = /^[A-Z0-9]{6,16}$/.test(msg.r) ? msg.r : "";
+      var c = /^[0-9a-f]{32}$/.test(msg.c) ? msg.c : "", pk = keyOk(msg.pk) ? msg.pk : "";
+      /* Someone else claiming to be the player we're pairing with: the real player's messages still arrive, and
+         they name another room or another key. Two of either for one pairing: cancel it. */
+      var cl = this.claim;
+      if (cl && from === cl.uid && (msg.k === "accept" || msg.k === "key") && (room !== cl.room || (pk && cl.pk && pk !== cl.pk))) {
+        this.tampered(); return;
+      }
+      if (msg.k === "accept" && this.inviteOut && this.inviteOut.to === from && room !== this.inviteOut.room) {
+        this.inviteOut = null; this.onevent("tampered", { uid: from, name: name }); this.onchange(); return;
+      }
+      if (msg.k === "invite" && room && c) {
+        if (this.joining && this.joining.peer.uid === from && (this.joining.room !== room || this.joining.c !== c)) { this.joinFail(true); return; }
+        if (this.room || this.joining) { this.send(from, { k: "decline", r: room, busy: 1 }); return; }
+        var had = this.invitesIn.get(from);
+        if (had && (had.room !== room || had.c !== c)) had.bad = true;      /* two different live challenges from one player */
+        else if (!had) this.invitesIn.set(from, { name: name, aid: aid, room: room, c: c, bad: false });
+        this.onevent("invite", { uid: from, name: name });
+      } else if (msg.k === "accept" && pk && this.inviteOut && this.inviteOut.to === from && this.inviteOut.room === room) {
+        this.inviteOut = null;
+        this.claim = { uid: from, room: room, pk: pk };
+        this.send(from, { k: "key", r: room, pk: this.ident.pub });           /* reveal ours */
+        this.secure({ uid: from, name: name, aid: aid, pk: pk }, room);
+      } else if (msg.k === "key" && pk && this.joining && this.joining.peer.uid === from && this.joining.room === room) {
+        if (Keys.commit(pk) !== this.joining.c) { this.joinFail(true); return; }   /* not the key it committed to */
+        var j = this.joining; this.joining = null;
+        j.peer.pk = pk; this.claim.pk = pk;
+        this.secure(j.peer, room);
+      } else if (msg.k === "decline" && this.inviteOut && this.inviteOut.to === from) {
+        this.inviteOut = null;
+        this.onevent("declined", { uid: from, name: name, busy: !!msg.busy });
+      } else if (msg.k === "cancel") {
+        this.invitesIn.delete(from);
+        if (this.joining && this.joining.peer.uid === from) { this.joining = null; this.claim = null; }
+        this.onevent("cancelled", { uid: from, name: name });
+      } else if (msg.k === "end" && this.peer && this.peer.uid === from) {
+        this.unpair();
+        this.onevent("ended", { uid: from, name: name });
+      }
+      this.onchange();
+    } else if (parts[2] === "adapter" && parts.length === 5) {
+      var who = parts[3], what = parts[4];
+      if (who === this.aid && what === "status") this.adapter = text === "1" ? "online" : text === "0" ? "offline" : "unknown";
+      else if (this.peer && who === this.peer.aid && what === "status") this.peerAdapter = text === "1" ? "online" : text === "0" ? "offline" : "unknown";
+      else if (who === this.aid && what === "room") {       /* our own control message, read back (after a reload) */
+        var ctl = this.akey && p.length ? Sec.ctlOpen(this.akey, this.aid, p) : null;
+        if (ctl && ctl.room && giftRooms[ctl.room]) {        /* our own rewards window has the adapter: not a pairing */
+          this.ctr = Math.max(this.ctr, ctl.ctr); lastCtr = Math.max(lastCtr, ctl.ctr);
+          this.rewards = true; this.room = ""; this.rk = null;
+          this.announce(); this.onchange(); return;
+        }
+        if (ctl) this.rewards = false;
+        if (ctl && ctl.ctr >= this.ctr) {
+          this.ctr = ctl.ctr; lastCtr = Math.max(lastCtr, ctl.ctr);
+          if (ctl.room && ctl.room !== this.room) this.pairedAt = this.now();
+          this.room = ctl.room; this.rk = ctl.rk;
+          if (!this.room) this.peer = null;
+          else if (this.peer && this.peer.pk && !this.claim) this.claim = { uid: this.peer.uid, room: this.room, pk: this.peer.pk };
+          this.checkAck();
+        } else if (!ctl && !this.ctr) { this.room = ""; this.rk = null; this.peer = null; }   /* none, or from an old page */
+        this.announce();
+      } else if (who === this.aid && what === "ack") { this.lastAck = p.slice(); this.checkAck(); }
+      this.onchange();
+    }
+  };
+  Lobby.prototype.invite = function (uid) {
+    var p = this.players.get(uid);
+    if (!p || this.room || this.joining || this.rewards || !this.aid || !this.ident) return false;
+    if (this.inviteOut) this.send(this.inviteOut.to, { k: "cancel" });
+    this.inviteOut = { to: uid, name: p.name, room: newRoom() };
+    this.send(uid, { k: "invite", r: this.inviteOut.room, c: Keys.commit(this.ident.pub) });
+    this.onchange();
+    return true;
+  };
+  Lobby.prototype.cancel = function () {
+    if (!this.inviteOut) return;
+    this.send(this.inviteOut.to, { k: "cancel" }); this.inviteOut = null; this.onchange();
+  };
+  Lobby.prototype.accept = function (uid) {
+    var inv = this.invitesIn.get(uid);
+    if (!inv || !this.aid || !this.ident || this.rewards) return false;
+    if (inv.bad) { this.invitesIn.delete(uid); this.onevent("tampered", { uid: uid, name: inv.name }); this.onchange(); return false; }
+    this.invitesIn.clear();
+    if (this.inviteOut) { this.send(this.inviteOut.to, { k: "cancel" }); this.inviteOut = null; }
+    this.joining = { peer: { uid: uid, name: inv.name, aid: inv.aid }, room: inv.room, c: inv.c, until: this.now() + (this.o.joinMs || 20000) };
+    this.claim = { uid: uid, room: inv.room, pk: null };
+    this.send(uid, { k: "accept", r: inv.room, pk: this.ident.pub });
+    this.onchange();
+    return true;
+  };
+  Lobby.prototype.joinFail = function (tampered) {
+    var j = this.joining; this.joining = null; this.claim = null;
+    if (j) this.send(j.peer.uid, { k: "cancel" });
+    this.onevent(tampered ? "tampered" : "failed", j ? { uid: j.peer.uid, name: j.peer.name } : { uid: "", name: "" });
+    this.onchange();
+  };
+  Lobby.prototype.decline = function (uid) {
+    var inv = this.invitesIn.get(uid);
+    if (!inv) return;
+    this.invitesIn.delete(uid); this.send(uid, { k: "decline", r: inv.room }); this.onchange();
+  };
+  /* both keys are known: work out the room key and the check code, then pair */
+  Lobby.prototype.secure = function (peer, room) {
+    var self = this, claim = this.claim;
+    Keys.derive(this.ident.priv, peer.pk, room).then(function (d) {
+      if (self.claim !== claim) return;                    /* cancelled meanwhile (tampered) */
+      var pinned = self.pins.get(peer.uid);
+      self.sec.keyChanged = !!(pinned && pinned !== peer.pk);
+      self.pins.set(peer.uid, peer.pk);
+      peer.code = d.code; peer.checked = false;
+      self.paired(peer, room, d.rk);
+    }, function () { self.onevent("failed", peer); self.onchange(); });
+  };
+  Lobby.prototype.paired = function (peer, room, rk) {
+    this.peer = peer; this.peerAdapter = "unknown"; this.pairedAt = this.now();
+    if (peer.aid) this.m.subscribe(this.t("adapter/" + peer.aid + "/status"));
+    this.setRoom(room, rk);
+    this.onevent("paired", peer);
+    this.onchange();
+  };
+  Lobby.prototype.tampered = function () {
+    var peer = this.peer || (this.claim ? { uid: this.claim.uid, name: (this.players.get(this.claim.uid) || {}).name || "" } : null);
+    if (peer) this.send(peer.uid, { k: "end", r: this.room || (this.claim && this.claim.room) || "" });
+    this.joining = null;
+    this.unpair();
+    this.onevent("tampered", peer || { uid: "", name: "" });
+    this.onchange();
+  };
+  Lobby.prototype.unpair = function () {
+    if (this.peer && this.peer.aid) this.m.unsubscribe(this.t("adapter/" + this.peer.aid + "/status"));
+    this.peer = null; this.peerAdapter = "unknown"; this.sec.keyChanged = false; this.claim = null;
+    this.setRoom("", null);
+  };
+  Lobby.prototype.end = function () {
+    if (this.peer) this.send(this.peer.uid, { k: "end", r: this.room });
+    this.unpair(); this.onchange();
+  };
+  Lobby.prototype.rename = function (name) { this.name = clean(name, 16) || "PLAYER"; this.announce(); };
+
+  /* ---- the browser's own link adapter: what the Pico does on the message server, for the emulator ----
+   * Same topics and the same security as the firmware (adapter/pico/main.c, adapter/npl_sec.h): status "1"/"0"
+   * (retained, last will), the room the lobby pairs it into (retained, sealed with this adapter's key o.key),
+   * its answer on adapter/<id>/ack, and room/<room>/<id> both ways, every message signed with the room key.
+   * The messages themselves are made and read by the adapter's C code inside the emulator (adapter/chan.c);
+   * here they are only signed, checked and carried. */
+  function VAdapter(o) {
+    this.o = o; this.id = o.id; this.key = o.key; this.room = ""; this.rk = null; this.ctr = -1; this.connected = false; this.stopped = false;
+    this.dropped = 0;
+    this.onroom = o.onroom || function () {}; this.onmsg = o.onmsg || function () {}; this.onchange = o.onchange || function () {};
+  }
+  VAdapter.prototype.t = function (k) { return PREFIX + k; };
+  VAdapter.prototype.ack = function () {
+    if (this.connected && this.ctr >= 0) this.m.publish(this.t("adapter/" + this.id + "/ack"), Sec.ack(this.key, this.id, this.ctr, this.room), true);
+  };
+  VAdapter.prototype.start = function () {
+    var self = this, m = this.m = new Mqtt(this.o.WebSocket);
+    this.stopped = false;
+    m.onconnect = function () {
+      self.connected = true; self.retry = 1000;
+      m.publish(self.t("adapter/" + self.id + "/status"), "1", true);
+      m.subscribe(self.t("adapter/" + self.id + "/room"));
+      if (self.room) m.subscribe(self.t("room/" + self.room + "/+"));
+      self.ack();
+      self.onchange();
+    };
+    m.onclose = function () {
+      self.connected = false; self.onchange();
+      if (!self.stopped) self.timer = setTimeout(function () { self.start(); }, self.retry = Math.min((self.retry || 1000) * 2, 30000));
+    };
+    m.onmessage = function (topic, p) {
+      var parts = topic.split("/");
+      if (parts[2] === "adapter" && parts[3] === self.id && parts[4] === "room") {
+        var ctl = p.length && self.key ? Sec.ctlOpen(self.key, self.id, p) : null;
+        if (!ctl || ctl.ctr < self.ctr) return;            /* not from our page, or older than the one we have */
+        self.ctr = ctl.ctr;
+        if (ctl.room === self.room && same(ctl.rk || new Uint8Array(0), self.rk || new Uint8Array(0))) { self.ack(); return; }
+        if (self.room) m.unsubscribe(self.t("room/" + self.room + "/+"));
+        self.room = ctl.room; self.rk = ctl.rk;
+        if (self.room) m.subscribe(self.t("room/" + self.room + "/+"));
+        self.ack();
+        self.onroom(self.room);
+        self.onchange();
+      } else if (parts[2] === "room" && parts[3] === self.room && parts.length === 5 && parts[4] !== self.id) {
+        if (!/^[0-9a-f]{8}$/.test(parts[4])) return;
+        var msg = Sec.roomOpen(self.rk, parts[4], p);
+        if (msg) self.onmsg(parts[4], msg); else self.dropped++;
+      }
+    };
+    m.connect(this.o.url, { clientId: "npl-" + this.id + "-" + rand(4, "0123456789abcdef"), keepalive: 30,
+                            will: { topic: this.t("adapter/" + this.id + "/status"), payload: "0", retain: true } });
+  };
+  VAdapter.prototype.send = function (bytes) {           /* false: not in a room or not connected (the C side keeps it) */
+    if (!this.connected || !this.room) return false;
+    this.m.publish(this.t("room/" + this.room + "/" + this.id), Sec.roomSign(this.rk, this.id, bytes), false);
+    return true;
+  };
+  VAdapter.prototype.stop = function () {
+    this.stopped = true; clearTimeout(this.timer);
+    if (this.m) { if (this.connected) this.m.publish(this.t("adapter/" + this.id + "/status"), "0", true); this.m.close(true); }
+    this.connected = false;
+  };
+
+
+  /* ---- rewards (Options > REWARDS in the game; src/items.h): the page plays the other end of the console's
+   * link. GiftProto is the conversation (tested on its own, tests/web_gift_test.mjs); Gift carries it: it
+   * joins the player's adapter in a room of its own and speaks the adapters' channel (adapter/chan.c)
+   * as if it were the other adapter, with a HOST console that is always there. ---- */
+  var ART_VERSION = 1, STATS = ["played", "won", "streak", "run", "breakrun", "dish", "cpumask", "modes",
+                                "linkplayed", "linkwon", "safeties", "longpot", "hours"];
+  function b64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function fletcher(u) { var a = 0, b = 0; for (var i = 0; i < u.length; i++) { a = (a + u[i]) % 255; b = (b + a) % 255; } return (b << 8) | a; }
+  function earned(rule, st) {
+    return Object.keys(rule).every(function (k) {
+      var v = st[k] || 0, m = rule[k];
+      return k === "cpumask" || k === "modes" ? (v & m) === m : v >= m;
+    });
+  }
+  function GiftProto(catalog, extra) {
+    this.catalog = catalog || []; this.extra = extra || [];
+    this.saves = []; this.plan = []; this.cur = null; this.out = []; this.state = "hello"; this.art = 0; this.news = [];
+  }
+  GiftProto.prototype.owns = function (sv, id) { return id < 32 ? (sv.lo >>> id) & 1 : (sv.hi >>> (id - 32)) & 1; };
+  GiftProto.prototype.got = function (p) {
+    var self = this, t = String.fromCharCode(p[0]);
+    if (t === "H") { this.art = p[2]; this.free = (p[4] << 8) | p[5]; this.storeOk = !!p[6]; this.saves = []; this.state = "saves"; }
+    else if (t === "P" && p.length >= 45) {
+      var sv = { slot: p[1], cpu: (p[2] & 0x7F) === 1, master: !!(p[2] & 0x80), name: "", st: {}, lo: 0, hi: 0 };
+      for (var i = 0; i < 8; i++) sv.name += String.fromCharCode(p[3 + i]);
+      sv.name = sv.name.trim();
+      STATS.forEach(function (k, j) { sv.st[k] = (p[11 + 2 * j] << 8) | p[12 + 2 * j]; });
+      sv.lo = (p[37] | (p[38] << 8) | (p[39] << 16) | (p[40] << 24)) >>> 0;
+      sv.hi = (p[41] | (p[42] << 8) | (p[43] << 16) | (p[44] << 24)) >>> 0;
+      this.saves.push(sv);
+    } else if (t === "Z") {
+      this.plan = [];
+      if (this.storeOk) this.saves.forEach(function (sv) {
+        self.catalog.forEach(function (it) {
+          sv.got = sv.got || {};
+          if (self.owns(sv, it.id)) sv.got[it.id] = "had";
+          else if (earned(it.rule, sv.st) && (it.type === 3 || self.art === ART_VERSION)) self.plan.push({ it: it, sv: sv });
+        });
+        if (sv.master) self.extra.forEach(function (it) { if (!self.owns(sv, it.id)) self.plan.push({ it: it, sv: sv, extra: true }); });
+      });
+      this.state = "sending";
+      this.next();
+    } else if (t === "R" && this.cur && p[1] === this.cur.it.id) {
+      if (p[2] === 0) {
+        var d = this.cur.data;
+        for (var off = 0; off < d.length; off += 44) this.out.push([67, p[1], off >> 8, off & 255].concat(Array.from(d.subarray(off, off + 44))));
+        var sum = fletcher(d);
+        this.out.push([69, p[1], sum >> 8, sum & 255]);
+      } else this.done(p[2] === 1 ? "had" : p[2] === 2 ? "full" : "bad");
+    } else if (t === "K" && this.cur && p[1] === this.cur.it.id) this.done(p[2] === 0 ? "new" : p[2] === 1 ? "bad" : "full");
+    return this.take();
+  };
+  GiftProto.prototype.done = function (how) {
+    var sv = this.cur.sv; sv.got = sv.got || {}; sv.got[this.cur.it.id] = how;
+    this.news.push({ save: sv.name, item: this.cur.it.name, how: how });
+    this.cur = null; this.next();
+  };
+  GiftProto.prototype.next = function () {
+    var job = this.plan.shift();
+    if (!job) { this.out.push([81]); this.state = "done"; return; }
+    var d = typeof job.it.data === "string" ? b64(job.it.data) : job.it.data;
+    this.cur = { it: job.it, sv: job.sv, data: d };
+    var h = [73, job.it.id, job.it.type, job.sv.slot, d.length >> 8, d.length & 255];
+    var n = String(job.it.name).toUpperCase().slice(0, 16);
+    for (var i = 0; i < 16; i++) h.push(i < n.length ? n.charCodeAt(i) & 127 : 32);
+    this.out.push(h);
+  };
+  GiftProto.prototype.take = function () { var o = this.out; this.out = []; return o.map(function (a) { return new Uint8Array(a); }); };
+
+  function Gift(o) {
+    this.o = o; this.id = newAdapterId(); this.room = newRoom(); this.epoch = (Math.random() * 65534 + 1) | 0;
+    this.rk = randBytes(32);                         /* a room key of its own: the player's adapter gets it sealed (o.akey) */
+    this.proto = new GiftProto(o.catalog, o.extra); this.onchange = o.onchange || function () {};
+    this.connected = false; this.peer = null; this.peerEpoch = -1; this.heard = 0; this.linked = false;
+    this.txBase = 0; this.txNext = 0; this.tx = {}; this.txProgress = 0; this.pending = [];
+    this.rxNext = 0; this.ooo = {}; this.ackDue = false; this.ackSince = 0; this.lastS = 0;
+    giftRooms[this.room] = true;
+    /* the window closes itself after idleMs (3 minutes) with nothing sent or read: the console's "I'm here"
+       messages don't count, only the conversation moving on (saves read, items sent) */
+    this.idleMs = o.idleMs || 180000; this.onidle = o.onidle || function () {};
+  }
+  Gift.prototype.left = function () { return Math.max(0, this.idleMs - (this.clock() - this.active)); };   /* ms until it closes */
+  Gift.prototype.t = function (k) { return PREFIX + k; };
+  Gift.prototype.clock = function () { return this.o.now ? this.o.now() : Date.now(); };
+  Gift.prototype.start = function () {
+    var self = this, m = this.m = new Mqtt(this.o.WebSocket);
+    m.onconnect = function () {
+      self.connected = true;
+      m.subscribe(self.t("room/" + self.room + "/+"));
+      self.ctl(self.room);                                                     /* the player's adapter joins us */
+      self.status(); self.onchange();
+    };
+    m.onclose = function () { self.connected = false; self.onchange(); };
+    m.onmessage = function (topic, p) {
+      var parts = topic.split("/");
+      if (parts[2] === "room" && parts[3] === self.room && parts.length === 5 && parts[4] !== self.id) {
+        var msg = Sec.roomOpen(self.rk, parts[4], p);       /* only the adapter we gave the key to */
+        if (msg) self.chanIn(parts[4], msg);
+      }
+    };
+    m.connect(this.o.url, { clientId: "npg-" + this.id, keepalive: 30 });
+    this.active = this.clock();
+    this.timer = setInterval(function () { self.tick(self.clock()); }, 50);
+  };
+  Gift.prototype.ctl = function (room) {
+    if (this.o.akey) this.m.publish(this.t("adapter/" + this.o.aid + "/room"), Sec.ctlSeal(this.o.akey, this.o.aid, nextCtr(), randBytes(8), room, this.rk), true);
+  };
+  Gift.prototype.stop = function () {
+    clearInterval(this.timer); this.active = 0;
+    if (this.m) { if (this.connected) this.ctl(""); this.m.close(true); }
+    this.connected = false;
+  };
+  Gift.prototype.raw = function (kind, body) {
+    var m = new Uint8Array(4 + body.length);
+    m[0] = 1; m[1] = this.epoch >> 8; m[2] = this.epoch & 255; m[3] = kind.charCodeAt(0); m.set(body, 4);
+    if (this.connected) this.m.publish(this.t("room/" + this.room + "/" + this.id), Sec.roomSign(this.rk, this.id, m), false);
+  };
+  Gift.prototype.status = function () { this.raw("S", [0, 1]); this.lastS = this.clock(); };   /* a HOST console, there */
+  Gift.prototype.sendR = function (seq) {
+    var d = this.tx[seq & 0xFFFF];
+    this.raw("R", [seq >> 8 & 255, seq & 255, this.rxNext >> 8 & 255, this.rxNext & 255].concat(Array.from(d)));
+    this.ackDue = false;
+  };
+  Gift.prototype.queue = function (pk) { this.pending.push(pk); this.pump(); };
+  Gift.prototype.pump = function () {
+    while (this.pending.length && ((this.txNext - this.txBase) & 0xFFFF) < 16 && this.peer) {
+      var seq = this.txNext; this.tx[seq] = this.pending.shift();
+      if (this.txNext === this.txBase) this.txProgress = this.clock();
+      this.txNext = (this.txNext + 1) & 0xFFFF; this.sendR(seq);
+    }
+  };
+  Gift.prototype.reset = function () { this.txBase = this.txNext = 0; this.tx = {}; this.rxNext = 0; this.ooo = {}; this.ackDue = false; };
+  Gift.prototype.chanIn = function (sender, m) {
+    if (m.length < 4 || m[0] !== 1) return;
+    var ep = (m[1] << 8) | m[2];
+    if (this.peer && sender !== this.peer) return;
+    if (!this.peer || ep !== this.peerEpoch) {           /* a new adapter, or it started again: so do we */
+      var restart = !!this.peer;
+      this.peer = sender; this.peerEpoch = ep; this.reset();
+      this.proto = new GiftProto(this.o.catalog, this.o.extra); this.pending = [];
+      if (restart) this.linked = false;
+      this.status();
+    }
+    this.heard = this.clock();
+    var k = String.fromCharCode(m[3]);
+    if (k === "A" && m.length >= 6) this.acked((m[4] << 8) | m[5]);
+    else if (k === "R" && m.length >= 8) { this.acked((m[6] << 8) | m[7]); this.received((m[4] << 8) | m[5], m.subarray(8)); }
+    this.onchange();
+  };
+  Gift.prototype.acked = function (a) {
+    var ahead = (a - this.txBase) & 0xFFFF, out = (this.txNext - this.txBase) & 0xFFFF;
+    if (ahead && ahead <= out) { while (this.txBase !== a) { delete this.tx[this.txBase]; this.txBase = (this.txBase + 1) & 0xFFFF; } this.txProgress = this.active = this.clock(); this.pump(); }
+  };
+  Gift.prototype.received = function (seq, p) {
+    var d = (seq - this.rxNext) & 0xFFFF, self = this;
+    if (!this.ackDue) this.ackSince = this.clock();
+    this.ackDue = true;
+    if (d === 0) {
+      this.deliver(p); this.rxNext = (this.rxNext + 1) & 0xFFFF;
+      while (this.ooo[this.rxNext]) { var q = this.ooo[this.rxNext]; delete this.ooo[this.rxNext]; this.deliver(q); this.rxNext = (this.rxNext + 1) & 0xFFFF; }
+    } else if (d < 16 && !this.ooo[seq]) this.ooo[seq] = new Uint8Array(p);
+  };
+  Gift.prototype.deliver = function (p) {
+    var self = this;
+    this.linked = true; this.active = this.clock();
+    this.proto.got(new Uint8Array(p)).forEach(function (pk) { self.queue(pk); });
+    this.onchange();
+  };
+  Gift.prototype.tick = function (now) {
+    if (this.active && now - this.active >= this.idleMs) { var f = this.onidle; this.stop(); f(); return; }
+    if (!this.connected) return;
+    if (now - this.lastS >= 2000) this.status();
+    if (this.peer && now - this.heard > 9000) { this.peer = null; this.linked = false; this.reset(); this.onchange(); }
+    if (this.txBase !== this.txNext && now - this.txProgress > 700) {
+      for (var s = this.txBase; s !== this.txNext; s = (s + 1) & 0xFFFF) this.sendR(s);
+      this.txProgress = now;
+    }
+    if (this.ackDue && now - this.ackSince >= 60) { this.raw("A", [this.rxNext >> 8 & 255, this.rxNext & 255]); this.ackDue = false; }
+  };
+
+  /* ---- firmware updates over Wi-Fi: the page's side (adapter/npl_ota.h has the messages; tests/web_ota_test.mjs
+   * runs this against the adapter's C). The page sends the image in signed pieces on adapter/<id>/fw; the adapter
+   * answers with signed statuses on adapter/<id>/fwst, writes the pieces into its other slot, checks the whole
+   * image's SHA-256 and restarts into it on trial. The new copy approves itself once it's back on the message
+   * server, so the page knows it worked when the adapter reports the new build as "updated"; a copy that can't
+   * get back rolls back to the old one, which says so. ---- */
+  var Ota = {
+    CHUNK: 1024, BUILD_MAX: 23,
+    READY: 0, RECEIVING: 1, RESTARTING: 2, REFUSED: 3,
+    F_LAYOUT: 1, F_SLOT_B: 2, F_PICO2W: 4,
+    CODES: { 0: "", 1: "busy", 2: "nolayout", 3: "board", 4: "badtag", 5: "toobig", 6: "flash", 7: "hash", 8: "notimage", 9: "timeout",
+             10: "updated", 11: "rolledback", 12: "cancelled" },
+    tag: function (key, label, id, body, n) { return hmac(key, label, id, body).subarray(0, n); },
+    hello: function () { return new Uint8Array([72, 1]); },
+    begin: function (key, id, nonce, size, sha, build) {
+      var b = utf8(String(build).slice(0, 23)), body = cat(new Uint8Array([66, 1]), nonce, be32(size), sha, new Uint8Array([b.length]), b);
+      return cat(body, Ota.tag(key, "NPLB", id, body, 16));
+    },
+    chunk: function (key, id, nonce, off, data) {
+      var body = cat(new Uint8Array([67, 1]), nonce, be32(off), data);
+      return cat(body, Ota.tag(key, "NPLC", id, body, 12));
+    },
+    cancel: function (key, id, nonce) {
+      var body = cat(new Uint8Array([88, 1]), nonce);
+      return cat(body, Ota.tag(key, "NPLX", id, body, 16));
+    },
+    /* a status, if its tag checks: { nonce, state, code, flags, next, size, build } */
+    open: function (key, id, m) {
+      if (!m || m.length < 34 || m[0] !== 83 || m[1] !== 1 || m.length !== 22 + m[21] + 12) return null;
+      if (!same(Ota.tag(key, "NPLS", id, m.subarray(0, m.length - 12), 12), m.subarray(m.length - 12))) return null;
+      var r32 = function (o) { return ((m[o] << 24) | (m[o + 1] << 16) | (m[o + 2] << 8) | m[o + 3]) >>> 0; };
+      return { nonce: m.slice(2, 10), state: m[10], code: m[11], flags: m[12], next: r32(13), size: r32(17), build: dec.decode(m.subarray(22, 22 + m[21])) };
+    }
+  };
+
+  /* One update, start to finish. o: { WebSocket, url, aid, akey, image, build, onchange, now, windowSize (8), force }
+   * u.phase: "connecting", "asking", "starting", "sending", "restarting", "done", "failed"
+   * u.why (failed): "offline", "old" (its firmware can't take updates over Wi-Fi), "badkey", "busy", "nolayout",
+   *   "board", "toobig", "flash", "hash", "notimage", "timeout", "rolledback", "noreturn", "cancelled", "same" */
+  function Updater(o) {
+    this.o = o; this.phase = "connecting"; this.why = ""; this.st = null; this.online = null; this.badTag = false;
+    this.sent = 0; this.acked = 0; this.begins = 0; this.from = "";
+    this.window = o.windowSize || 4;                  /* pieces in flight (4 KB) */
+    this.pace = o.pace === undefined ? 150 : o.pace;   /* ms between bursts of a window's worth: at most ~25 KB/s */
+    this.burst = 0;
+    this.sha = sha256(o.image);
+    this.onchange = o.onchange || function () {};
+  }
+  Updater.prototype.clock = function () { return this.o.now ? this.o.now() : Date.now(); };
+  Updater.prototype.t = function (k) { return PREFIX + "adapter/" + this.o.aid + "/" + k; };
+  Updater.prototype.progress = function () { return this.o.image.length ? this.acked / this.o.image.length : 0; };
+  Updater.prototype.start = function () {
+    var self = this, m = this.m = new Mqtt(this.o.WebSocket);
+    m.onconnect = function () {
+      if (self.phase === "connecting") self.go("asking");
+      m.subscribe(self.t("status")); m.subscribe(self.t("fwst"));
+      self.onchange();
+    };
+    m.onclose = function () {
+      if (self.phase !== "done" && self.phase !== "failed" && !self.stopped)
+        self.timers.push(setTimeout(function () { if (!self.stopped) m.connect(self.o.url, { clientId: "npu-" + newUid(), keepalive: 30 }); }, 2000));
+    };
+    m.onmessage = function (topic, p, retained) { self.got(topic, p, retained); };
+    this.timers = [];
+    m.connect(this.o.url, { clientId: "npu-" + newUid(), keepalive: 30 });
+    this.timers.push(setInterval(function () { self.tick(self.clock()); }, 100));
+    this.since = this.clock();
+  };
+  Updater.prototype.stop = function () {
+    this.stopped = true;
+    (this.timers || []).forEach(function (t) { clearTimeout(t); clearInterval(t); });
+    if (this.m) this.m.close(true);
+  };
+  Updater.prototype.go = function (phase) { this.phase = phase; this.since = this.clock(); };
+  Updater.prototype.fail = function (why) { this.why = why; this.go("failed"); this.stop(); this.onchange(); };
+  Updater.prototype.send = function (bytes) { this.m.publish(this.t("fw"), bytes, false); };
+  Updater.prototype.sendBegin = function () {
+    this.begins++; this.beginNonce = this.st.nonce;
+    this.send(Ota.begin(this.o.akey, this.o.aid, this.st.nonce, this.o.image.length, this.sha, this.o.build));
+    this.go("starting");
+  };
+  /* asking: once the adapter is online and its status is in, check it can take this update and begin */
+  Updater.prototype.ask = function () {
+    var s = this.st;
+    if (this.phase !== "asking" || !s || this.online !== true) return;
+    if (!(s.flags & Ota.F_PICO2W)) return this.fail("board");
+    if (!(s.flags & Ota.F_LAYOUT)) return this.fail("nolayout");
+    if (s.state === Ota.RESTARTING) return;            /* an earlier update still finishing: wait for it */
+    if (s.build === this.o.build && !this.o.force) return this.fail("same");
+    this.sendBegin();
+  };
+  /* Statuses the server kept (retained) are only read while asking: after that only live answers count, so an old
+     status read again (after a reconnect) is never taken for an answer. */
+  Updater.prototype.got = function (topic, p, retained) {
+    if (topic === this.t("status")) {
+      var text = dec.decode(p);
+      this.online = text === "1" ? true : text === "0" ? false : this.online;
+      if (this.phase === "sending" && this.sent >= this.o.image.length && this.online === false) { this.acked = this.o.image.length; this.go("restarting"); }
+      this.ask(); this.onchange(); return;
+    }
+    if (topic !== this.t("fwst")) return;
+    var s = Ota.open(this.o.akey, this.o.aid, p);
+    if (!s) { if (p.length) this.badTag = true; this.onchange(); return; }
+    /* a kept status is ours in two cases: "restarting" with this update's nonce (the live one was missed, e.g. the
+       page's connection dropped for a moment), and "updated" to this build once it's restarting */
+    if (retained && this.phase !== "asking" &&
+        !(s.state === Ota.RESTARTING && this.beginNonce && same(s.nonce, this.beginNonce) && s.build === this.o.build) &&
+        !(this.phase === "restarting" && s.state === Ota.READY && Ota.CODES[s.code] === "updated" && s.build === this.o.build)) return;
+    this.st = s; this.heard = this.clock();
+    var code = Ota.CODES[s.code] || "";
+    if (this.phase === "asking") { if (!this.from) this.from = s.build; this.ask(); }
+    else if (this.phase === "starting") {
+      if (s.state === Ota.RECEIVING && s.size === this.o.image.length && s.build === this.o.build) {
+        this.sent = this.acked = s.next; this.progressAt = this.clock(); this.go("sending"); this.pump();
+      } else if (!same(s.nonce, this.beginNonce)) {      /* our begin carried an old nonce: here's the new one */
+        if (this.begins < 4) this.sendBegin(); else return this.fail("timeout");
+      } else if (s.state === Ota.REFUSED) return this.fail(code === "badtag" ? "badkey" : code || "timeout");
+    } else if (this.phase === "sending") {
+      if (s.state === Ota.RECEIVING) {
+        if (s.next > this.acked) { this.acked = s.next; this.progressAt = this.clock(); }
+        else if (s.next === this.acked && this.sent > this.acked && this.clock() - (this.resentAt || 0) > 500) {
+          this.sent = this.acked; this.resentAt = this.clock();       /* a later piece arrived first: one was lost, send again from it */
+        }
+        this.pump();
+      } else if (s.state === Ota.RESTARTING) { this.acked = this.o.image.length; this.go("restarting"); }
+      else if (s.state === Ota.READY && code === "updated" && s.build === this.o.build) { this.acked = this.o.image.length; this.go("done"); this.stop(); }
+      else if (s.state === Ota.READY && code === "rolledback" && this.sent >= this.o.image.length) { this.go("restarting"); return this.got(topic, p, false); }
+      else return this.fail(code || "timeout");
+    } else if (this.phase === "restarting" && s.state === Ota.READY) {
+      if (code === "updated" && s.build === this.o.build) { this.go("done"); this.stop(); }
+      else if (code === "rolledback") {
+        var d = s.next & 0xFFFFFF;                     /* how far the new copy got (adapter/pico/main.c TS_*) and a detail */
+        this.trial = { stage: s.next >>> 24, detail: d & 0x800000 ? d - 0x1000000 : d };
+        return this.fail("rolledback");
+      }
+    }
+    this.onchange();
+  };
+  Updater.prototype.pump = function () {
+    var n = this.o.image.length, C = Ota.CHUNK;
+    if (this.sent < this.acked) this.sent = this.acked;
+    /* gently: the public message servers may drop or cut off a client that publishes too fast */
+    var now = this.clock();
+    if (this.paceAt && now < this.paceAt) return;
+    while (this.sent < n && this.sent - this.acked < this.window * C) {
+      var k = Math.min(C, n - this.sent);
+      this.send(Ota.chunk(this.o.akey, this.o.aid, this.st.nonce, this.sent, this.o.image.subarray(this.sent, this.sent + k)));
+      this.sent += k;
+      if (++this.burst >= this.window) { this.burst = 0; this.paceAt = now + this.pace; return; }
+    }
+  };
+  Updater.prototype.tick = function (now) {
+    var since = now - this.since;
+    if (this.phase === "connecting" && since > 20000) return this.fail("offline");
+    if (this.phase === "asking") {
+      if (this.online === false && since > 3000) return this.fail("offline");
+      if (!this.st && this.online && !this.helloAt) { this.helloAt = now; this.send(Ota.hello()); }   /* no status kept: ask */
+      if (since > 8000) return this.fail(this.badTag ? "badkey" : this.online ? "old" : "offline");
+    }
+    if (this.phase === "starting" && since > 6000) {
+      if (this.begins < 4) { this.send(Ota.hello()); this.since = now; this.begins++; }   /* the answer may have been lost */
+      else return this.fail(this.badTag ? "badkey" : "offline");
+    }
+    if (this.phase === "sending") {
+      if (this.paceAt && now >= this.paceAt) { this.paceAt = 0; this.pump(); }
+      if (now - this.progressAt > 2000) { this.sent = this.acked; this.progressAt = now; this.paceAt = 0; this.pump(); }   /* resend what wasn't acknowledged */
+      if (now - this.heard > 30000) {
+        /* only the last piece unanswered: the adapter most likely took it and restarted (its answer got lost) */
+        if (this.o.image.length - this.acked <= Ota.CHUNK) { this.acked = this.o.image.length; this.go("restarting"); this.onchange(); }
+        else return this.fail("timeout");
+      }
+    }
+    if (this.phase === "restarting" && since > 240000) return this.fail("noreturn");
+  };
+  Updater.prototype.cancel = function () {
+    if (this.st && (this.phase === "sending" || this.phase === "starting")) this.send(Ota.cancel(this.o.akey, this.o.aid, this.st.nonce));
+    this.fail("cancelled");
+  };
+
+  return { BROKERS: BROKERS, PREFIX: PREFIX, Ota: Ota, Updater: Updater, fwImage: fwImage, ABSOLUTE: ABSOLUTE, SLOT_A: SLOT_A, SLOT_SIZE: SLOT_SIZE, Mqtt: Mqtt, VAdapter: VAdapter, Gift: Gift, GiftProto: GiftProto, earned: earned, fletcher: fletcher, topicMatch: topicMatch, configBlock: configBlock, buildUf2: buildUf2, COUNTRIES: COUNTRIES,
+           uf2Blocks: uf2Blocks, uf2Pack: uf2Pack, Lobby: Lobby, newAdapterId: newAdapterId, newRoom: newRoom, newUid: newUid,
+           CONFIG_ADDR: CONFIG_ADDR, RP2350_ARM_S: RP2350_ARM_S, RP2040: RP2040, BOARDS: BOARDS, configAddr: configAddr, WSEC: WSEC, Sec: Sec, Keys: Keys, sha256: sha256, hmac: hmac, toHex: toHex, fromHex: fromHex,
+           randBytes: randBytes, nextCtr: nextCtr };
+})();
+if (typeof module !== "undefined") module.exports = NPL;
+</script>
+
+<script id="ui">
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var OWN = { playon: 1, mute: 1 };          /* this page's own settings; the rest (the adapter, its key, Wi-Fi) are Neo-Pool MD Link's too */
+  function skey(k) { return (OWN[k] ? "npms." : "npl.") + k; }
+  var store = { get: function (k, d) { try { var v = localStorage.getItem(skey(k)); return v === null ? d : v; } catch (e) { return d; } },
+                set: function (k, v) { try { localStorage.setItem(skey(k), v); } catch (e) {} } };
+  var uid = store.get("uid", "") || NPL.newUid(); store.set("uid", uid);
+  var aid = store.get("aid", "") || NPL.newAdapterId(); store.set("aid", aid);
+  var vaid = store.get("vaid", "") || NPL.newAdapterId(); store.set("vaid", vaid);      /* the browser's own adapter */
+  /* each adapter's key (16 bytes, hex in this browser's storage): goes into its file, seals its control messages */
+  function keyHex(id) {
+    var k = store.get("akey." + id, "");
+    if (!/^[0-9a-f]{32}$/.test(k)) { k = NPL.toHex(NPL.randBytes(16)); store.set("akey." + id, k); }
+    return k;
+  }
+  function keyOf(id) { return NPL.fromHex(keyHex(id)); }
+  function aidCode() { return aid + "-" + keyHex(aid); }
+  /* this browser's own key for pairing (ECDH), made once and kept; and the keys of players paired before */
+  var ident = null, identErr = "";
+  var identReady = !NPL.Keys.ok() ? Promise.resolve(null) : (function () {
+    var j = null; try { j = JSON.parse(store.get("ident", "null")); } catch (e) {}
+    return (j ? NPL.Keys.load(j).catch(function () { return NPL.Keys.make(); }) : NPL.Keys.make())
+      .then(function (k) { store.set("ident", JSON.stringify(k.jwk)); ident = k; return k; });
+  })().catch(function (e) { identErr = String(e && e.message || e); return null; });
+  var pins = { get: function (u) { return store.get("pin." + u, null); }, set: function (u, pk) { store.set("pin." + u, pk); } };
+  var board = NPL.BOARDS[store.get("board", "pico2w")] ? store.get("board", "pico2w") : "pico2w";
+  var wsec = /^[012]$/.test(store.get("wsec", "0")) ? +store.get("wsec", "0") : 0;
+  var mode = store.get("playon", "md") === "web" ? "web" : "md";
+  function lobbyAid() { return mode === "web" ? vaid : aid; }
+  $("vaidText").textContent = vaid;
+  var brokerKey = store.get("broker", "emqx"); if (!NPL.BROKERS[brokerKey]) brokerKey = "emqx";
+  $("fName").value = store.get("name", ""); $("fSsid").value = store.get("ssid", ""); $("fAid").value = aidCode(); $("aidText").textContent = aid;
+  Object.keys(NPL.BOARDS).forEach(function (k) {
+    var o = document.createElement("option"); o.value = k; o.textContent = NPL.BOARDS[k].name + (k === "pico2w" ? " (recommended)" : ""); $("fBoard").appendChild(o);
+  });
+  function showBoard() { $("fBoard").value = board; $("driveName").textContent = NPL.BOARDS[board].drive; $("fwName").textContent = NPL.BOARDS[board].fw;
+                         $("otaBox").hidden = board !== "pico2w"; }
+  showBoard();
+  $("fBoard").onchange = function () { board = $("fBoard").value; store.set("board", board); showBoard(); $("bWrite").hidden = true; built = null; writeStage = "restart"; };
+  NPL.WSEC.forEach(function (x) { var o = document.createElement("option"); o.value = x[0]; o.textContent = x[1]; $("fWsec").appendChild(o); });
+  $("fWsec").value = String(wsec);
+  $("fWsec").onchange = function () { wsec = +$("fWsec").value; store.set("wsec", String(wsec)); setupNote("Make the adapter file again and put it on the Pico for this to take effect."); };
+  Object.keys(NPL.BROKERS).forEach(function (k) {
+    var o = document.createElement("option"); o.value = k; o.textContent = NPL.BROKERS[k].name; $("fBroker").appendChild(o);
+  });
+  $("fBroker").value = brokerKey;
+  var country = store.get("country", "");
+  if (!NPL.COUNTRIES.some(function (x) { return x[0] === country; })) {      /* first visit: guess from the browser's language, else worldwide */
+    var m = /[-_]([A-Za-z]{2})$/.exec(navigator.language || ""); country = m ? m[1].toUpperCase() : "XX";
+    if (!NPL.COUNTRIES.some(function (x) { return x[0] === country; })) country = "XX";
+  }
+  NPL.COUNTRIES.forEach(function (x) { var o = document.createElement("option"); o.value = x[0]; o.textContent = x[1]; $("fCountry").appendChild(o); });
+  $("fCountry").value = country;
+  $("fCountry").onchange = function () { country = $("fCountry").value; store.set("country", country); };
+  function playerName() { return ($("fName").value.trim() || "PLAYER").toUpperCase().slice(0, 16); }
+
+  var lobby = null, savedPeer = null;
+  function peerKey() { return "peer." + lobbyAid(); }       /* the pairing belongs to an adapter */
+  function startLobby() {
+    if (lobby) lobby.stop();
+    savedPeer = null;
+    try { savedPeer = JSON.parse(store.get(peerKey(), "null")); } catch (e) {}
+    var mine = lobby = new NPL.Lobby({ WebSocket: WebSocket, url: NPL.BROKERS[brokerKey].wss, uid: uid, name: playerName(), aid: lobbyAid(),
+                            akey: keyOf(lobbyAid()), ident: ident, pins: pins, kind: mode, peer: savedPeer, onchange: render, onevent: event });
+    identReady.then(function (k) { if (lobby !== mine) return; mine.ident = k; mine.start(); render(); });
+    render();
+  }
+  function setMode(m) {
+    mode = m === "web" ? "web" : "md"; store.set("playon", mode);
+    $("pWeb").checked = mode === "web"; $("pMd").checked = mode === "md";
+    $("webSetup").hidden = mode !== "web"; $("mdSetup").hidden = mode === "web"; $("screenSec").hidden = mode !== "web";
+    if (mode === "web") Emu.adapterOn(); else Emu.adapterOff();
+    startLobby();
+  }
+  $("pMd").onchange = function () { if (this.checked) setMode("md"); };
+  $("pWeb").onchange = function () { if (this.checked) setMode("web"); };
+
+  /* ---- step 1: the adapter file ---- */
+  var built = null;
+  function setupNote(t, err) { $("setupNote").textContent = t; $("setupNote").className = "note" + (err ? " err" : ""); }
+  function firmware() {
+    var f = $("fFw").files && $("fFw").files[0], name = NPL.BOARDS[board].fw;
+    if (f) return f.arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    return fetch(name, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); })   /* never an old copy */
+      .then(function (b) { return new Uint8Array(b); },
+            function () { throw new Error("Couldn't load " + name + " next to this page. Choose it under More settings."); });
+  }
+  $("bMake").onclick = function () {
+    var ssid = $("fSsid").value.trim(), pass = $("fPass").value;
+    if (!ssid) { setupNote("Enter your Wi-Fi name first.", true); $("fSsid").focus(); return; }
+    if (pass && (pass.length < 8 || pass.length > 63)) { setupNote("Wi-Fi passwords are 8 to 63 characters.", true); $("fPass").focus(); return; }
+    var b = NPL.BROKERS[brokerKey];
+    firmware().then(function (fw) {
+      var page = NPL.configBlock({ ssid: ssid, pass: pass, broker: b.host, port: b.port, id: aid, name: playerName(), country: country,
+                                   wsec: wsec, key: keyOf(aid) });
+      built = NPL.buildUf2(fw, page, board);
+      writeStage = "restart"; writeLabel();
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([built], { type: "application/octet-stream" }));
+      a.download = "npl_adapter_" + aid + ".uf2"; document.body.appendChild(a); a.click(); a.remove();
+      setupNote("Saved npl_adapter_" + aid + ".uf2. Drag it onto the Pico's " + NPL.BOARDS[board].drive + " drive. (It holds your Wi-Fi password and the adapter's key: don't share it.)");
+      if (window.showDirectoryPicker) $("bWrite").hidden = false;
+    }).catch(function (e) { setupNote(e.message || String(e), true); });
+  };
+  /* "Write it to the Pico", in two clicks. The first restarts the Pico as its USB drive over its USB serial port
+     (Web Serial): opening the port at 1200 baud, and if the Pico is still there after that, typing BOOTSEL
+     (adapter/pico/main.c). The port is remembered after the first time. The second click picks the drive and
+     writes the file: browsers only open the drive picker straight after a click. Never while paired, so a link
+     game isn't cut off. The 1200-baud port is opened only here, for a moment, and never again by itself. */
+  var RPI_VID = 0x2E8A, writeStage = "restart";
+  function writeLabel() {
+    $("bWrite").textContent = writeStage === "drive" ? "Now choose the Pico's " + NPL.BOARDS[board].drive + " drive" : "Write it to the Pico";
+  }
+  function picoGone(port, ms) {                        /* true once the Pico's serial port disappears (it restarted) */
+    return new Promise(function (resolve) {
+      var t = setTimeout(function () { finish(false); }, ms);
+      function on(e) { if (!e || e.target === port || e.port === port) finish(true); }
+      function finish(v) {
+        clearTimeout(t);
+        if (port.removeEventListener) port.removeEventListener("disconnect", on);
+        navigator.serial.removeEventListener("disconnect", on);
+        resolve(v);
+      }
+      if (port.addEventListener) port.addEventListener("disconnect", on);
+      navigator.serial.addEventListener("disconnect", on);
+    });
+  }
+  function restartPico() {                             /* resolves true (restarted) or false; rejects if no port */
+    return navigator.serial.getPorts().then(function (ports) {
+      var ours = ports.filter(function (p) { var i = p.getInfo ? p.getInfo() : {}; return i.usbVendorId === RPI_VID; });
+      return ours.length === 1 ? ours[0] : navigator.serial.requestPort({ filters: [{ usbVendorId: RPI_VID }] });
+    }).then(function (port) {
+      var gone = picoGone(port, 3000);
+      return port.open({ baudRate: 1200 })             /* the restart */
+        .then(function () { return port.close().catch(function () {}); }, function (e) { port.busy = e; })
+        .then(function () { return gone; })
+        .then(function (ok) {
+          if (ok) return true;
+          var gone2 = picoGone(port, 3000);            /* still there: type BOOTSEL at the normal speed */
+          return port.open({ baudRate: 115200 }).then(function () {
+            var w = port.writable.getWriter();
+            return w.write(new TextEncoder().encode("\r\nBOOTSEL\r\n")).then(function () {
+              w.releaseLock(); return port.close().catch(function () {});
+            });
+          }).then(function () { return gone2; }, function (e) { throw port.busy || e; });
+        });
+    });
+  }
+  function writeDrive() {
+    window.showDirectoryPicker({ mode: "readwrite" }).then(function (dir) {
+      return dir.getFileHandle("npl_adapter.uf2", { create: true }).then(function (h) { return h.createWritable(); })
+        .then(function (w) { return w.write(built).then(function () { return w.close(); }); });
+    }).then(function () { writeStage = "restart"; writeLabel(); setupNote("Written. The Pico restarts by itself with your settings."); },
+            function (e) { if (e && e.name !== "AbortError") setupNote("Couldn't write to that drive: " + (e.message || e), true); });
+  }
+  $("bWrite").onclick = function () {
+    if (!built) return;
+    if (writeStage === "drive") { writeDrive(); return; }
+    var drive = NPL.BOARDS[board].drive;
+    if (lobby && lobby.room) { setupNote("End the pairing first (step 2): restarting the adapter would cut off a game.", true); return; }
+    if (!navigator.serial) {
+      writeStage = "drive"; writeLabel();
+      setupNote("Hold the Pico's BOOTSEL button while you plug it in, then press the button again and choose the " + drive + " drive. " +
+                "Windows may open the drive in a File Explorer window: minimise it and come back here.");
+      return;
+    }
+    setupNote("Choose your Pico's port (the page remembers it). Cancel if the Pico is new or already shows as the " + drive + " drive. " +
+              "When the Pico restarts, Windows may open its drive in a File Explorer window: minimise it and come back here to press the button again.");
+    restartPico().then(function (ok) {
+      writeStage = "drive"; writeLabel();
+      setupNote(ok ? "The Pico has restarted as the " + drive + " drive. Press the button again and choose that drive." :
+        "The Pico didn't restart. Hold its BOOTSEL button while you plug it in, then press the button again and choose the " + drive + " drive.", !ok);
+    }, function (e) {
+      writeStage = "drive"; writeLabel();
+      if (e && e.name === "NotFoundError")
+        setupNote("No port chosen. If the Pico shows as the " + drive + " drive, press the button again and choose it. A new Pico: hold BOOTSEL while you plug it in first.");
+      else setupNote("Couldn't use the Pico's port" + (e && e.message ? " (" + e.message + ")" : "") +
+                     ". Close any other program that has it open (a serial monitor), or hold BOOTSEL while you plug the Pico in. Then press the button again.", true);
+    });
+  };
+  /* ---- step 1b: updating the adapter over Wi-Fi (NPL.Updater) ---- */
+  var updater = null, otaForce = false, otaFrom = "";
+  function otaNote(t, err) { $("otaNote").textContent = t; $("otaNote").className = "note" + (err ? " err" : ""); }
+  var OTA_WHY = {
+    offline: "Your adapter isn't online. Plug it in, give it a moment (a blink every 2 seconds), then try again.",
+    old: "Your adapter's firmware is from before Wi-Fi updates. Make your adapter file and put it on over USB once (step 1): after that, updates can come over Wi-Fi.",
+    nolayout: "Your adapter needs its file put on over USB once more first: the new file gives it room for two copies of the firmware. Then updates can come over Wi-Fi.",
+    board: "That's an original Pico W: it can only be updated over USB (\"Make my adapter file\").",
+    badkey: "Your adapter doesn't recognise this page's adapter code. Update it from the computer you made its file on (or copy that adapter code into More settings here).",
+    busy: "Your adapter is paired or its console is on PLAY ONLINE. End the pairing (step 2) and leave the PLAY ONLINE screen, then try again.",
+    toobig: "That firmware is too big for the adapter.",
+    flash: "The adapter couldn't write the new firmware into its flash. It's still on its old firmware. Try again, or update over USB.",
+    hash: "The new firmware arrived damaged, so the adapter didn't use it. It's still on its old firmware. Try again.",
+    notimage: "The adapter says that isn't firmware for it. It's still on its old firmware.",
+    timeout: "The update stalled (nothing got through for 30 seconds). The adapter is still on its old firmware. Try again.",
+    rolledback: "The new firmware didn't keep itself, so the adapter went back to its old firmware by itself. Nothing is lost.",
+    noreturn: "The adapter restarted with the new firmware but hasn't been heard from since. Give it a minute: if the new one can't get online, it goes back to the old one by itself.",
+    cancelled: "Cancelled. The adapter is still on its old firmware."
+  };
+  /* what the old copy says the new one got to (adapter/pico/main.c TS_*) */
+  function trialText(t) {
+    var wifiErr = { "-1": "an error", "-2": "it timed out", "-7": "the password was refused", "-8": "the connection failed" };
+    switch (t.stage) {
+    case 1: return "The new firmware never started: the Pico went straight back to the old one.";
+    case 2: return t.detail ? "The new firmware started but couldn't join the Wi-Fi (" + (wifiErr[t.detail] || "error " + t.detail) + ")."
+                            : "The new firmware started but didn't get as far as joining the Wi-Fi.";
+    case 3: return "The new firmware joined the Wi-Fi but couldn't reach the message server" +
+                   (t.detail >= 0x100 ? " (it refused the connection, code " + (t.detail & 0xFF) + ")." : ".");
+    case 4: return "The new firmware reached the message server but stopped before it could keep itself.";
+    case 5: return "The new firmware reached the message server, but the Pico wouldn't let it keep itself (boot ROM error " + t.detail + ").";
+    default: return "It didn't leave a note of how far it got (was the power cut?).";
+    }
+  }
+  function otaRender(u) {
+    var pct = Math.round(u.progress() * 100);
+    $("otaBar").hidden = !(u.phase === "sending" || u.phase === "restarting");
+    $("otaFill").style.width = pct + "%";
+    $("bOtaStop").hidden = !(u.phase === "starting" || u.phase === "sending");
+    $("bOta").disabled = !(u.phase === "done" || u.phase === "failed");
+    if (u.phase === "connecting" || u.phase === "asking") otaNote("Asking your adapter " + aid + " which firmware it has...");
+    else if (u.phase === "starting") otaNote("Your adapter has build " + (u.from || "?") + ". Starting the update to build " + u.o.build + "...");
+    else if (u.phase === "sending") otaNote("Sending build " + u.o.build + ": " + pct + "%. Keep this page open.");
+    else if (u.phase === "restarting") otaNote("Sent. The adapter is restarting with build " + u.o.build + " on trial: it keeps it once it's back on the message server. " +
+                                               "This can take up to 3 minutes: please leave the adapter plugged in until the page says how it went.");
+    else if (u.phase === "done") otaNote("Updated: your adapter now runs build " + u.o.build + (u.from ? " (was " + u.from + ")" : "") + ".");
+    else if (u.why === "same") { otaForce = true; $("bOta").textContent = "Send it anyway";
+      otaNote("Your adapter already runs build " + u.o.build + ". Press \"Send it anyway\" to send it again (to try the update itself)."); }
+    else if (u.why === "rolledback" && u.trial) otaNote(OTA_WHY.rolledback + " " + trialText(u.trial), true);
+    else otaNote(OTA_WHY[u.why] || "The update didn't work (" + u.why + ").", true);
+    if (u.phase === "done" || u.phase === "failed") { updater = null; if (u.why !== "same") { otaForce = false; $("bOta").textContent = "Update over Wi-Fi"; } }
+  }
+  $("bOta").onclick = function () {
+    if (updater) return;
+    if (board !== "pico2w") { otaNote(OTA_WHY.board, true); return; }
+    if (lobby && lobby.room) { otaNote("End the pairing first (step 2): the adapter won't update while it's paired.", true); return; }
+    $("bOta").disabled = true; otaNote("Loading the firmware...");
+    firmware().then(function (file) {
+      var f = NPL.fwImage(file), force = otaForce;
+      otaForce = false; $("bOta").textContent = "Update over Wi-Fi";
+      var u = updater = new NPL.Updater({ WebSocket: WebSocket, url: NPL.BROKERS[brokerKey].wss, aid: aid, akey: keyOf(aid), image: f.image,
+                                          build: f.build, force: force, onchange: function () { otaRender(u); } });
+      u.start(); otaRender(u);
+    }).catch(function (e) { $("bOta").disabled = false; otaNote(e.message || String(e), true); });
+  };
+  $("bOtaStop").onclick = function () { if (updater) updater.cancel(); };
+  window.addEventListener("beforeunload", function (e) { if (updater && (updater.phase === "sending" || updater.phase === "starting")) { e.preventDefault(); e.returnValue = ""; } });
+
+  $("fName").onchange = function () { store.set("name", playerName()); if (lobby) lobby.rename(playerName()); };
+  $("fSsid").onchange = function () { store.set("ssid", $("fSsid").value.trim()); };
+  $("bNewAid").onclick = function () { var id = NPL.newAdapterId(); keyHex(id); $("fAid").value = id + "-" + keyHex(id); $("fAid").onchange(); };
+  $("fAid").onchange = function () {
+    var v = $("fAid").value.trim().toLowerCase(), m = /^([0-9a-f]{8})(?:-([0-9a-f]{32}))?$/.exec(v);
+    if (!m) { setupNote("An adapter code is the 8-character ID, a dash, then the 32-character key (0-9 and a-f).", true); $("fAid").value = aidCode(); return; }
+    if (!m[2] && !/^[0-9a-f]{32}$/.test(store.get("akey." + m[1], ""))) {
+      setupNote("That's only the ID: copy the whole adapter code (with its key) from the computer you made the adapter's file on, or make a new file here.", true);
+      $("fAid").value = aidCode(); return;
+    }
+    aid = m[1]; if (m[2]) store.set("akey." + aid, m[2]);
+    store.set("aid", aid); $("fAid").value = aidCode(); $("aidText").textContent = aid; setupNote(""); if (mode === "md") startLobby();
+  };
+  $("fBroker").onchange = function () { brokerKey = $("fBroker").value; store.set("broker", brokerKey); startLobby(); Emu.adapterOff(); if (mode === "web") Emu.adapterOn();
+    setupNote("Your adapter must use the same server: make and write its file again."); };
+
+  /* ---- step 2: the table ---- */
+  var colours = ["#F4B400", "#1F4FA5", "#C8102E", "#5B2A86", "#E2641B", "#0F7A3E", "#7A1F1F", "#1d1d1d"];
+  function colourOf(id) { var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return colours[h % colours.length]; }
+  var flash = "";
+  function event(kind, who) {
+    if (kind === "paired") { store.set(peerKey(), JSON.stringify(who)); savedPeer = who; }
+    if (kind === "ended") { flash = who.name + " ended the game."; store.set(peerKey(), "null"); savedPeer = null; }
+    if (kind === "declined") flash = who.busy ? who.name + " is already in a game." : who.name + " said no this time.";
+    if (kind === "cancelled") flash = who.name + " withdrew the challenge.";
+    if (kind === "tampered") { flash = "Pairing cancelled for safety: someone else on the message server tried to join in" + (who.name ? " as " + who.name : "") +
+      ". Nothing reached your adapter. Challenge again."; store.set(peerKey(), "null"); savedPeer = null; }
+    if (kind === "failed") flash = "The secure pairing with " + (who.name || "that player") + " didn't finish. Try the challenge again.";
+    render();
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function btn(text, cls, fn) { var b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; }
+  function render() {
+    if (!lobby) return;
+    $("srvDot").className = "dot " + (lobby.connected ? "on" : "off");
+    $("srvText").textContent = lobby.connected ? "In the lobby" : "Can't reach the lobby. Trying again...";
+    $("myAdapterLine").textContent = mode === "web" ?
+      (lobby.adapter === "online" ? "You're playing in this browser: ready." : "You're playing in this browser: connecting...") :
+      lobby.adapter === "online" ? "Your adapter " + aid + " is online." :
+      lobby.adapter === "offline" ? "Your adapter " + aid + " is offline. Plug it in and give it a moment." :
+      "Your adapter " + aid + " hasn't been seen yet. Set it up in step 1.";
+    var panel = $("panel"), shown = panel; panel = document.createElement("div");   /* built off-screen, swapped in only if it changed */
+    var p = null;
+    if (!lobby.ident) {
+      p = el("div", "panel");
+      p.appendChild(el("p", "", NPL.Keys.ok() ? "Setting up this browser's pairing key..." + (identErr ? " It failed: " + identErr : "") :
+        "This page needs to be opened over https (or from localhost) to pair securely. Open it from its GitHub Pages address."));
+      shown.textContent = ""; shown.appendChild(p); shown.dataset.key = ""; return;
+    }
+    if (lobby.room) {
+      p = el("div", "panel cue-in");
+      var peerName = lobby.peer ? lobby.peer.name : "your opponent";
+      p.appendChild(el("h3", "", "Paired with " + peerName));
+      var sec = lobby.security(), waited = Date.now() - (lobby.pairedAt || Date.now());
+      if (sec !== "secure" && !render.again) render.again = setTimeout(function () { render.again = null; render(); }, 3000);
+      p.appendChild(el("div", "secure " + (sec === "secure" ? "ok" : "wait"), sec === "secure" ?
+        "\uD83D\uDD12 Pairing secure" + (lobby.peer && lobby.peer.checked ? " \u00B7 checked with " + peerName : "") :
+        waited > 12000 ? "Waiting for your adapter to confirm the secure pairing. If it was set up before secure pairing came in, make its file again (step 1)." :
+        "Securing the pairing..."));
+      if (lobby.sec.keyChanged) p.appendChild(el("div", "secure warn", "\u26A0 " + peerName + "'s pairing key has changed since your last game. " +
+        "That's normal if they've changed computer or browser; if not, check the code below with them."));
+      p.appendChild(el("p", "", (mode === "web" ? "In the game below: PLAY ONLINE. " : "On your Master System: PLAY ONLINE. ") +
+        "One of you picks HOST A GAME, the other JOIN A GAME. " +
+        (lobby.peer ? (lobby.peerAdapter === "online" ? peerName + " is online." : peerName + " isn't online yet.") : "")));
+      if (lobby.peer && lobby.peer.code) {
+        var v = el("details", "verify");
+        v.open = lobby.sec.keyChanged || render.verifyOpen === lobby.peer.uid;
+        v.ontoggle = function () { render.verifyOpen = v.open ? lobby.peer && lobby.peer.uid : null; };
+        v.appendChild(el("summary", "", "Verify with your opponent"));
+        v.appendChild(el("div", "", "Read this code out to " + peerName + " (voice chat, a message...). Their page shows the same code if nobody is in the middle."));
+        v.appendChild(el("div", "code", lobby.peer.code));
+        if (lobby.peer.checked) {
+          v.appendChild(el("div", "secure ok", "\u2713 Checked: your codes match, so nobody is in the middle of this pairing."));
+        } else {
+          var va = el("div", "actions");
+          va.appendChild(btn("Yes, it matches", "plain small", function () {
+            lobby.peer.checked = true; store.set(peerKey(), JSON.stringify(lobby.peer)); savedPeer = lobby.peer; render();
+          }));
+          va.appendChild(btn("No, it's different", "plain small", function () { lobby.tampered(); }));
+          v.appendChild(va);
+        }
+        p.appendChild(v);
+      }
+      var a = el("div", "actions"); a.appendChild(btn("End the pairing", "red", function () { lobby.end(); store.set(peerKey(), "null"); savedPeer = null; })); p.appendChild(a);
+    } else if (lobby.rewards) {
+      p = el("div", "panel");
+      p.appendChild(el("h3", "", "Sending rewards"));
+      p.appendChild(el("p", "", "Your adapter is busy with the rewards window (step 3). Challenges are paused until it closes, which it does by itself after 3 minutes with nothing sent."));
+    } else if (lobby.joining) {
+      p = el("div", "panel");
+      p.appendChild(el("h3", "", "Pairing securely with " + lobby.joining.peer.name + "..."));
+    } else if (lobby.invitesIn.size) {
+      lobby.invitesIn.forEach(function (inv, from) {
+        p = el("div", "panel cue-in");
+        p.appendChild(el("h3", "", inv.name + " wants a game"));
+        if (inv.bad) p.appendChild(el("div", "secure warn", "\u26A0 Two different challenges arrived in " + inv.name + "'s name: someone may be trying to interfere. Playing is refused; ask them to challenge again."));
+        var a = el("div", "actions");
+        a.appendChild(btn("Play " + inv.name, "", function () { lobby.accept(from); }));
+        a.appendChild(btn("Not now", "plain", function () { lobby.decline(from); }));
+        p.appendChild(a); panel.appendChild(p);
+      });
+      p = null;
+    } else if (lobby.inviteOut) {
+      p = el("div", "panel");
+      p.appendChild(el("h3", "", "Waiting for " + lobby.inviteOut.name + " to answer"));
+      var a2 = el("div", "actions"); a2.appendChild(btn("Withdraw the challenge", "plain", function () { lobby.cancel(); })); p.appendChild(a2);
+    } else if (flash) { p = el("div", "panel"); p.appendChild(el("p", "", flash)); }
+    if (p) panel.appendChild(p);
+    flash = flash && !lobby.room && !lobby.inviteOut ? flash : "";
+    var key = panel.innerHTML;                          /* what it would show: redraw only if that changed, */
+    if (shown.dataset.key !== key) {                    /* so a click mid-redraw isn't lost and the slide-in doesn't replay */
+      shown.textContent = ""; while (panel.firstChild) shown.appendChild(panel.firstChild);
+      shown.dataset.key = key;
+    }
+
+    var balls = $("balls"); balls.textContent = "";
+    var list = Array.from(lobby.players.entries()).sort(function (x, y) { return x[1].name.localeCompare(y[1].name); });
+    if (!list.length) {
+      balls.appendChild(el("p", "empty", lobby.connected ? "Nobody else is here right now. Leave this page open: when another player opens it, they appear on the table." :
+        "The table fills up once the lobby is reachable."));
+      return;
+    }
+    list.forEach(function (e, k) {
+      var id = e[0], pl = e[1];
+      var b = el("button", "ball"); b.type = "button";
+      var can = !lobby.room && !lobby.inviteOut && !lobby.joining && !lobby.rewards && !pl.busy && pl.aid && lobby.aid && pl.secure;
+      b.setAttribute("aria-disabled", can ? "false" : "true");
+      var s = el("span", "sphere"); s.style.background = colourOf(id);
+      s.appendChild(el("span", "disc", String((k % 15) + 1))); b.appendChild(s);
+      b.appendChild(el("span", "who", pl.name));
+      b.appendChild(el("span", "what", (pl.kind === "web" ? "browser" : "Master System") + ": " + (pl.busy ? "in a game" : !pl.aid ? "no adapter yet" :
+        !pl.secure ? "needs the new page (reload)" : "challenge")));
+      b.setAttribute("aria-label", pl.name + (can ? ": challenge to a game" : pl.busy ? ": in a game" : ""));
+      b.onclick = function () { if (can) lobby.invite(id); };
+      balls.appendChild(b);
+    });
+  }
+
+  window.addEventListener("pagehide", function () { if (lobby) lobby.stop(); Emu.adapterOff(); });
+
+  /* ---- the game in the browser: Genesis Plus GX in Master System mode (nps_emu.js / .wasm, emu/) with the Neo-Pool adapter in
+   * port 2; the adapter's messages ride on VAdapter, the browser's own connection to the message server ---- */
+  var Emu = (function () {
+    var mod = null, loading = null, running = false, vad = null, audio = null, nextT = 0, muted = store.get("mute", "0") === "1";
+    var pad = 0, keys = 0, acc = 0, last = 0, frames = 0, w = 0, h = 0, cv = $("emuCanvas"), cx = cv.getContext("2d");
+    var KEYS = { ArrowUp: 0x01, ArrowDown: 0x02, ArrowLeft: 0x04, ArrowRight: 0x08, KeyZ: 0x10, KeyX: 0x20, Enter: 0x80, Space: 0x80 };   /* emu_sms.c: 1, 2, PAUSE */
+    function note(t) { $("emuNote").textContent = t || ""; }
+    function now() { return Math.floor(performance.now()) >>> 0; }
+    function epoch() { return (Math.random() * 65535 + 1) | 0; }
+
+    function adapterOn() {
+      if (vad) return;
+      vad = new NPL.VAdapter({ WebSocket: WebSocket, url: NPL.BROKERS[brokerKey].wss, id: vaid, key: keyOf(vaid),
+        onroom: function (room) { if (mod) mod._emu_room(room ? 1 : 0, epoch(), now()); },
+        onmsg: function (sender, bytes) {
+          if (!mod || bytes.length > 512) return;
+          mod.stringToUTF8(sender, mod._emu_inbox_from(), 16);
+          mod.HEAPU8.set(bytes, mod._emu_inbox());
+          mod._emu_in_box(bytes.length);
+        },
+        onchange: led });
+      vad.start();
+      led();
+    }
+    function adapterOff() { if (vad) { vad.stop(); vad = null; } if (mod) mod._emu_room(0, 0, now()); led(); }
+
+    function led() {
+      var st = mod ? mod._emu_link_status() : 0, on = vad && vad.connected;
+      $("vLed").className = "led" + (!on ? "" : st === 3 ? " on" : st === 2 ? " mid" : " low");
+      $("vText").textContent = !on ? "Adapter: off" : !vad.room ? "Adapter: ready, not paired" :
+        st === 3 ? "Linked" : st === 2 ? "Both adapters there: PLAY ONLINE, one HOST and one JOIN" : st === 1 ? "Paired: waiting for the other player" : "Paired";
+    }
+
+    /* the game file: next to the page, else one chosen before (kept in the browser), else ask */
+    function idb(op, val) {
+      return new Promise(function (res) {
+        try {
+          var rq = indexedDB.open("neopool-ms-link", 1);
+          rq.onupgradeneeded = function () { rq.result.createObjectStore("files"); };
+          rq.onsuccess = function () {
+            var tx = rq.result.transaction("files", op === "get" ? "readonly" : "readwrite"), st = tx.objectStore("files");
+            var r = op === "get" ? st.get("rom") : st.put(val, "rom");
+            r.onsuccess = function () { res(r.result || null); }; r.onerror = function () { res(null); };
+          };
+          rq.onerror = function () { res(null); };
+        } catch (e) { res(null); }
+      });
+    }
+    /* Where the game comes from, first that answers: the newest build on GitHub (once the repository is
+       public; until then GitHub says no and the page moves on), the neopool_sms.sms next to this page, then the
+       game file chosen earlier with "Game file" (kept in this browser). Never from the browser's cache. */
+    var ROM_SOURCES = [
+      { url: "https://raw.githubusercontent.com/theSEGAshop/Neo-Pool-MS/main/site/web/neopool_sms.sms", name: "the newest build on GitHub" },
+      { url: "neopool_sms.sms", name: "neopool_sms.sms next to this page" }
+    ];
+    var romFrom = "";                                /* where the game running now came from */
+    function romFile() {
+      function from(i) {
+        if (i >= ROM_SOURCES.length)
+          return idb("get").then(function (b) { romFrom = b ? "stored" : ""; return b ? new Uint8Array(b) : null; });
+        return fetch(ROM_SOURCES[i].url, { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); })
+          .then(function (b) { if (b.byteLength < 0x200) throw 0; romFrom = ROM_SOURCES[i].name; return new Uint8Array(b); })
+          .catch(function () { return from(i + 1); });
+      }
+      return from(0);
+    }
+    function script(src) {
+      return new Promise(function (res, rej) { var e = document.createElement("script"); e.src = src; e.onload = res; e.onerror = rej; document.head.appendChild(e); });
+    }
+    function module() {
+      if (!loading) loading = script("nps_emu.js").then(function () { return window.NpsEmu(); }, function () {
+        loading = null; throw new Error("Couldn't load the emulator (nps_emu.js next to this page).");
+      });
+      return loading;
+    }
+
+    function powerOn(rom) {
+      note("Loading...");
+      try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
+      return Promise.all([module(), rom ? Promise.resolve(rom) : romFile()]).then(function (r) {
+        var m = r[0], data = r[1];
+        if (!data) { note("Choose the game file (neopool_sms.sms) with \u201cGame file\u201d below."); return; }
+        var p = m._malloc(data.length);
+        m.HEAPU8.set(data, p);
+        var ok = m._emu_load(p, data.length, audio ? audio.sampleRate : 48000);
+        m._free(p);
+        if (!ok) { note("That file isn't a Master System game."); return; }
+        m.nplOut = function (ptr, n) { return vad && vad.send(m.HEAPU8.slice(ptr, ptr + n)) ? 1 : 0; };
+        mod = m;
+        if (vad && vad.room) mod._emu_room(1, epoch(), now());
+        $("bPower").hidden = true;
+        note(rom ? "" : romFrom == "stored"
+          ? "Neither GitHub nor this page had neopool_sms.sms, so this is the game file you chose earlier (kept in this browser). For a newer build, choose it with \u201cGame file\u201d."
+          : "Game: " + romFrom + ".");
+        if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); }
+      }).catch(function (e) { note(e.message || String(e)); });
+    }
+    function readPads() {
+      var b = keys, gps = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (var i = 0; i < gps.length; i++) {
+        var g = gps[i]; if (!g) continue;
+        var bt = function (k) { return g.buttons[k] && g.buttons[k].pressed; };
+        var ax = g.axes || [];
+        if (bt(12) || ax[1] < -0.5) b |= 0x01; if (bt(13) || ax[1] > 0.5) b |= 0x02;
+        if (bt(14) || ax[0] < -0.5) b |= 0x04; if (bt(15) || ax[0] > 0.5) b |= 0x08;
+        if (bt(0) || bt(2)) b |= 0x10; if (bt(1) || bt(3)) b |= 0x20; if (bt(9) || bt(8)) b |= 0x80;
+      }
+      return b;
+    }
+    function play(n) {
+      if (!audio || muted || !n) return;
+      var buf = audio.createBuffer(2, n, audio.sampleRate), L = buf.getChannelData(0), R = buf.getChannelData(1);
+      var s = mod._emu_audio() >> 1, H = mod.HEAP16;
+      for (var i = 0; i < n; i++) { L[i] = H[s + 2 * i] / 32768; R[i] = H[s + 2 * i + 1] / 32768; }
+      var t = audio.currentTime;
+      if (nextT < t + 0.02 || nextT > t + 0.25) nextT = t + 0.06;   /* behind or too far ahead: start again */
+      var src = audio.createBufferSource(); src.buffer = buf; src.connect(audio.destination); src.start(nextT);
+      nextT += n / audio.sampleRate;
+    }
+    function draw() {
+      var nw = mod._emu_width(), nh = mod._emu_height();
+      if (nw !== w || nh !== h) { w = cv.width = nw; h = cv.height = nh; }
+      var p = mod._emu_video();
+      cx.putImageData(new ImageData(new Uint8ClampedArray(mod.HEAPU8.buffer, p, w * h * 4), w, h), 0, 0);
+    }
+    function tick(t) {
+      if (!running) return;
+      acc += Math.min(t - last, 250); last = t;
+      var step = 1000 / 60, n = 0;
+      pad = readPads();
+      while (acc >= step && n < 4) {
+        play(mod._emu_frame(pad, now()));
+        acc -= step; n++; frames++;
+        if (frames % 30 === 0) led();
+      }
+      if (n) draw();
+      requestAnimationFrame(tick);
+    }
+
+    function typing(e) { var t = e.target; return t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA"); }
+    window.addEventListener("keydown", function (e) {
+      if (!mod || mode !== "web" || typing(e) || !KEYS[e.code]) return;
+      keys |= KEYS[e.code]; e.preventDefault();
+    });
+    window.addEventListener("keyup", function (e) { if (KEYS[e.code]) keys &= ~KEYS[e.code]; });
+    window.addEventListener("blur", function () { keys = 0; });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) last = performance.now(); });
+
+    $("bPower").onclick = function () { powerOn(); };
+    $("bReset").onclick = function () { if (mod) mod._emu_reset(); };
+    $("bFull").onclick = function () { var tv = cv.parentNode; if (tv.requestFullscreen) tv.requestFullscreen(); };
+    $("bMute").textContent = muted ? "Sound off" : "Sound on"; $("bMute").setAttribute("aria-pressed", muted ? "true" : "false");
+    $("bMute").onclick = function () {
+      muted = !muted; store.set("mute", muted ? "1" : "0");
+      this.textContent = muted ? "Sound off" : "Sound on"; this.setAttribute("aria-pressed", muted ? "true" : "false");
+    };
+    $("fRom").onchange = function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      f.arrayBuffer().then(function (b) { idb("put", b); powerOn(new Uint8Array(b)); });
+    };
+    return { adapterOn: adapterOn, adapterOff: adapterOff };
+  })();
+
+  setMode(mode);
+})();
+</script>
+</body>
+</html>

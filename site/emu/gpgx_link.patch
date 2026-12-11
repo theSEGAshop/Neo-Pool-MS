@@ -1,0 +1,38 @@
+diff --git a/core/input_hw/input.h b/core/input_hw/input.h
+index c3f161f..10febce 100644
+--- a/core/input_hw/input.h
++++ b/core/input_hw/input.h
+@@ -59,6 +59,7 @@
+ #define SYSTEM_MASTERTAP      (12) /* Multi Tap -- Furrtek's Master Tap (unofficial) */
+ #define SYSTEM_TEAMPLAYER     (13) /* Multi Tap -- Sega TeamPlayer */
+ #define SYSTEM_WAYPLAY        (14) /* Multi Tap -- EA 4-Way Play (use both ports) */
++#define SYSTEM_NPLINK         (15) /* Neo-Pool MD link adapter (port B only; see nplink.h) */
+ 
+ /* Device type */
+ #define NO_DEVICE             (0xff) /* unconnected device (fixed ID for Team Player) */
+diff --git a/core/io_ctrl.c b/core/io_ctrl.c
+index 3434327..b3d64a3 100644
+--- a/core/io_ctrl.c
++++ b/core/io_ctrl.c
+@@ -50,6 +50,7 @@
+ #include "sportspad.h"
+ #include "graphic_board.h"
+ #include "smash.h"
++#include "nplink.h"
+ 
+ uint8 io_reg[0x10];
+ 
+@@ -274,6 +275,13 @@ void io_init(void)
+       break;
+     }
+ 
++    case SYSTEM_NPLINK:
++    {
++      port[1].data_w = nplink_write;
++      port[1].data_r = nplink_read;
++      break;
++    }
++
+     default:
+     {
+       port[1].data_w = dummy_write;

@@ -1,0 +1,22 @@
+# Builds Neo-Pool SMS's ROM (out/neopool_sms.sms) on every push.
+name: Neo-Pool SMS ROM
+on: [push, workflow_dispatch]
+jobs:
+  rom:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDCC and devkitSMS
+        run: |
+          sudo apt-get update && sudo apt-get install -y sdcc python3-pil
+          git clone --depth 1 https://github.com/sverx/devkitSMS.git "$HOME/devkitSMS"
+          mkdir -p build
+          cp "$HOME/devkitSMS/SMSlib/src/SMSlib.h" "$HOME/devkitSMS/SMSlib/SMSlib.lib" "$HOME/devkitSMS/crt0/crt0_sms.rel" \
+             "$HOME/devkitSMS/PSGlib/src/PSGlib.h" "$HOME/devkitSMS/tools/makesms/Linux/makesms" build/
+          chmod +x build/makesms
+      - name: Build
+        run: sh tools/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neopool_sms
+          path: out/neopool_sms.sms

@@ -1,0 +1,12 @@
+# build output
+build/
+obj/
+out/
+gen/
+tools/smsrun
+tools/smsrun_net
+tools/obj/
+site/emu/out/
+site/emu/gpgx/
+site/tests/emu_sms_test
+__pycache__/
