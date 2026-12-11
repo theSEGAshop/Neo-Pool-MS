@@ -1,6 +1,14 @@
-# Builds Neo-Pool SMS's ROM (out/neopool_sms.sms) on every push.
-name: Neo-Pool SMS ROM
+# Neo-Pool SMS: builds the ROM on every push, and on main also builds the browser emulator and publishes
+# the Neo-Pool MS Link page (site/web) to GitHub Pages with the fresh ROM next to it.
+name: Neo-Pool SMS
 on: [push, workflow_dispatch]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: neopool-sms-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   rom:
     runs-on: ubuntu-24.04
@@ -20,3 +28,46 @@ jobs:
         with:
           name: neopool_sms
           path: out/neopool_sms.sms
+
+  emulator:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: clang for WebAssembly (no Emscripten needed)
+        run: sudo apt-get update && sudo apt-get install -y clang lld wasi-libc libclang-rt-18-dev-wasm32
+      - name: Build
+        run: sh site/emu/build_wasm.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nps_emu
+          path: site/emu/out/nps_emu.wasm
+
+  site:
+    if: github.ref == 'refs/heads/main'
+    needs: [rom, emulator]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: neopool_sms, path: dl }
+      - uses: actions/download-artifact@v4
+        with: { name: nps_emu, path: dl }
+      - name: Put the page together
+        run: |
+          mkdir -p _site
+          cp site/web/index.html site/web/nps_emu.js site/web/npl_adapter.uf2 site/web/npl_adapter_picow.uf2 _site/
+          cp dl/nps_emu.wasm _site/
+          cp dl/neopool_sms.sms _site/neopool_sms.sms
+          ls -la _site
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+
+  pages:
+    needs: site
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

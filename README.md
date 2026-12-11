@@ -50,6 +50,11 @@ Playing online
 Online games are always Master System against Master System. Both consoles must run the same ROM, since the
 game checks a build id. Cut-throat online gives the host a CPU in the third seat.
 
+The online page
+---------------
+`site/` holds **Neo-Pool MS Link**, the Master System's own link page. It has the lobby, pairing,
+adapter settings and an emulator window, so browser players can join too. See `site/README.md`.
+
 How the online link works
 -------------------------
 A Master System can't drive the controller port's data lines. It can only set TR and TH, so the Mega Drive game's
