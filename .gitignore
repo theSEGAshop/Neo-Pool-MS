@@ -10,3 +10,6 @@ site/emu/out/
 site/emu/gpgx/
 site/tests/emu_sms_test
 __pycache__/
+# The link adapter's code and firmware live in theSEGAshop/MD-Link: builds copy them in (MD-Link's tools/install.sh)
+adapter/
+site/adapter/

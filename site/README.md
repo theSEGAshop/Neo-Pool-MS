@@ -16,14 +16,10 @@ against Master System, because the SMS physics run variable substeps.
 
 ## One adapter firmware for everything
 
-`web/npl_adapter.uf2` (Pico 2 W) and `web/npl_adapter_picow.uf2` (Pico W) are the combined firmware. It
-runs all of these, chosen by what's in the port when the console starts:
-- the Mega Drive game's link
-- MDMC and MSMC radio
-- Neo-Pool SMS online
-
-That combined firmware's source is the Neo-Pool-MD adapter with `adapter/firmware/adapter_npsm.patch`
-(at the top of this repository) applied.
+The adapter lives in [MD-Link](https://github.com/theSEGAshop/MD-Link), shared by every game that uses it. The
+workflow puts MD-Link's newest firmware next to the page (`npl_adapter.uf2` for the Pico 2 W,
+`npl_adapter_picow.uf2` for the Pico W), and runs daily to pick up new builds. The one firmware runs Neo-Pool MD's
+LINK PLAY, MDMC and MSMC radio, and Neo-Pool SMS online, chosen by whatever is in the port when the console starts.
 
 ## What's in here
 
@@ -34,7 +30,7 @@ That combined firmware's source is the Neo-Pool-MD adapter with `adapter/firmwar
 | `web/neopool_sms.sms` | the game, a copy of `out/neopool_sms.sms` |
 | `tools/make_page.py`, `make_page_ui.py` | make the page from Neo-Pool MD's `adapter/web/neopool_link.html` |
 | `emu/` | the emulator: [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) in Master System mode, with a virtual adapter in port 2 (`smsadapter.c`) |
-| `adapter/`, `src/` | the adapter code that the virtual adapter runs (the same files as the Pico's: `npsm.c`, `bridge.c`, `chan.c`, `link.c`) |
+| `adapter/` | not in the repository: MD-Link's code, copied in for the emulator (`npsm.c`, `bridge.c`, `chan.c`, `link/link.c`, the same files as the Pico's) |
 | `tests/` | `emu_sms_test.c`: two native emulators play online. `wasm_test.mjs`: the same with the WebAssembly build in Node |
 
 ## Building
@@ -46,7 +42,11 @@ To build the page:
 Run it again after the MD page changes and the lobby, pairing and adapter fixes come over. If an edit
 no longer fits, it stops and names the edit.
 
-To build the emulator:
+To build the emulator, copy MD-Link in first (`adapter/` is in `.gitignore`):
+
+    git clone --depth 1 https://github.com/theSEGAshop/MD-Link ../md-link && sh ../md-link/tools/install.sh site/adapter
+
+then:
 
     sh site/emu/build_wasm.sh          # plain clang: apt install clang lld wasi-libc libclang-rt-18-dev-wasm32
     sh site/emu/build.sh native        # a shared library for tests/emu_sms_test.c

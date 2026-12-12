@@ -39,11 +39,12 @@ are sprites.
 
 Playing online
 --------------
-1. Each player needs a Neo-Pool-MD adapter in **port 2**, running firmware with Neo-Pool SMS support
-   (adapter/firmware: `npl_adapter_npsm.uf2`, or a build from the patched adapter source). Set it up and pair it
-   on the link page as you would for the Mega Drive game.
+1. Each player needs an [MD-Link](https://github.com/theSEGAshop/MD-Link) adapter in **port 2**. Make its file
+   on the [Neo-Pool MS Link page](https://thesegashop.github.io/Neo-Pool-MS/) (it serves MD-Link's newest firmware,
+   the same one every game uses), then pair it there.
 2. Both open **PLAY ONLINE**. One chooses **HOST A GAME**, the other **JOIN A GAME**.
-3. The bottom line shows the adapter: *NO ADAPTER ANSWERING*, *NO WI-FI YET*, *WAITING FOR THE OTHER ADAPTER*,
+3. The bottom line shows the adapter: *NO ADAPTER ANSWERING*, *NO WI-FI YET*,
+   *WI-FI OK: PAIR ON THE MS PAGE*, *WAITING FOR THE OTHER ADAPTER*,
    *OTHER ADAPTER FOUND: HOST+JOIN?* and finally *LINKED TO THE OTHER CONSOLE*.
 4. The host picks the game (LEFT/RIGHT); both press **1** when ready. The game starts on both.
 
@@ -59,7 +60,7 @@ How the online link works
 -------------------------
 A Master System can't drive the controller port's data lines. It can only set TR and TH, so the Mega Drive game's
 cable protocol can't run on it. Neo-Pool SMS instead uses the transaction scheme the Master System Media Centre
-proved on hardware (`adapter/npsm_proto.h`):
+proved on hardware (`npsm_proto.h` in [MD-Link](https://github.com/theSEGAshop/MD-Link)):
 - the console clocks 64 bits out on TH with TR
 - the adapter answers in nibbles on D0-D3
 
@@ -92,7 +93,9 @@ Technical notes
 Building
 --------
 You need SDCC 4.2+, devkitSMS (SMSlib.lib, SMSlib.h, crt0_sms.rel, PSGlib.h and makesms in `build/`), and Python 3
-with Pillow. Run `tools/build.sh` to get `out/neopool_sms.sms`. `.github/workflows/sms.yml` builds the ROM on
+with Pillow. The link protocol (`adapter/npsm_proto.h`) comes from MD-Link, the adapter's only home; copy it in once:
+`git clone --depth 1 https://github.com/theSEGAshop/MD-Link ../md-link && sh ../md-link/tools/install.sh adapter`
+(`adapter/` is in `.gitignore`). Then run `tools/build.sh` to get `out/neopool_sms.sms`. `.github/workflows/sms.yml` builds the ROM on
 GitHub.
 
 Testing: `tools/smsrun.c` is a headless Genesis Plus GX runner with scripted pads, screenshots, a profiler and WAV

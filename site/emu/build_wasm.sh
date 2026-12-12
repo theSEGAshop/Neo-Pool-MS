@@ -23,7 +23,7 @@ CC="clang --target=wasm32-wasi -O2 -std=gnu11 -w -fvisibility=hidden"
 SRC=""
 for f in $(cat "$HERE/core_sources.txt"); do SRC="$SRC $G/$f"; done
 for f in adler32 crc32 inflate inftrees inffast zutil uncompr compress deflate trees; do SRC="$SRC $Z/$f.c"; done
-SRC="$SRC $HERE/emu_sms.c $HERE/smsadapter.c $HERE/../adapter/npsm.c $HERE/../adapter/bridge.c $HERE/../adapter/chan.c $HERE/../src/link.c"
+SRC="$SRC $HERE/emu_sms.c $HERE/smsadapter.c $HERE/../adapter/npsm.c $HERE/../adapter/bridge.c $HERE/../adapter/chan.c $HERE/../adapter/link/link.c"
 OBJS=""
 for f in $SRC; do
     o=$OBJ/$(echo "$f" | md5sum | cut -c1-8)_$(basename "$f" .c).o

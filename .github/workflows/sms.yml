@@ -1,7 +1,12 @@
 # Neo-Pool SMS: builds the ROM on every push, and on main also builds the browser emulator and publishes
-# the Neo-Pool MS Link page (site/web) to GitHub Pages with the fresh ROM next to it.
+# the Neo-Pool MS Link page (site/web) to GitHub Pages with the fresh ROM and MD-Link's firmware next to it.
+# The adapter's code (the ROM's npsm_proto.h, the emulator's virtual adapter) is copied in from MD-Link.
 name: Neo-Pool SMS
-on: [push, workflow_dispatch]
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 4 * * *'      # daily: the page picks up new firmware from MD-Link
 permissions:
   contents: read
   pages: write
@@ -14,6 +19,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: MD-Link (the adapter's code and firmware live there)
+        run: |
+          git clone --depth 1 https://github.com/theSEGAshop/MD-Link "$RUNNER_TEMP/md-link"
+          sh "$RUNNER_TEMP/md-link/tools/install.sh" adapter
       - name: SDCC and devkitSMS
         run: |
           sudo apt-get update && sudo apt-get install -y sdcc python3-pil
@@ -33,6 +42,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: MD-Link (the adapter's code and firmware live there)
+        run: |
+          git clone --depth 1 https://github.com/theSEGAshop/MD-Link "$RUNNER_TEMP/md-link"
+          sh "$RUNNER_TEMP/md-link/tools/install.sh" site/adapter
       - name: clang for WebAssembly (no Emscripten needed)
         run: sudo apt-get update && sudo apt-get install -y clang lld wasi-libc libclang-rt-18-dev-wasm32
       - name: Build
@@ -48,6 +61,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: MD-Link (the adapter's code and firmware live there)
+        run: |
+          git clone --depth 1 https://github.com/theSEGAshop/MD-Link "$RUNNER_TEMP/md-link"
+          sh "$RUNNER_TEMP/md-link/tools/install.sh" md-adapter
       - uses: actions/download-artifact@v4
         with: { name: neopool_sms, path: dl }
       - uses: actions/download-artifact@v4
@@ -55,7 +72,7 @@ jobs:
       - name: Put the page together
         run: |
           mkdir -p _site
-          cp site/web/index.html site/web/nps_emu.js site/web/npl_adapter.uf2 site/web/npl_adapter_picow.uf2 _site/
+          cp site/web/index.html site/web/nps_emu.js md-adapter/firmware/npl_adapter.uf2 md-adapter/firmware/npl_adapter_picow.uf2 _site/
           cp dl/nps_emu.wasm _site/
           cp dl/neopool_sms.sms _site/neopool_sms.sms
           ls -la _site

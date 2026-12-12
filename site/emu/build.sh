@@ -25,7 +25,7 @@ INC="-I$HERE -I$G/core -I$G/core/z80 -I$G/core/m68k -I$G/core/sound -I$G/core/so
 DEF="-DLSB_FIRST -DUSE_32BPP_RENDERING -DMAXROMSIZE=4194304"
 SRC=""
 for f in $(cat "$HERE/core_sources.txt"); do SRC="$SRC $G/$f"; done
-SRC="$SRC $HERE/emu_sms.c $HERE/smsadapter.c $HERE/../adapter/npsm.c $HERE/../adapter/bridge.c $HERE/../adapter/chan.c $HERE/../src/link.c"
+SRC="$SRC $HERE/emu_sms.c $HERE/smsadapter.c $HERE/../adapter/npsm.c $HERE/../adapter/bridge.c $HERE/../adapter/chan.c $HERE/../adapter/link/link.c"
 
 if [ "$MODE" = native ]; then
     gcc -O2 -fPIC -shared -std=gnu11 -w $DEF $INC $SRC -o "$OUT/nps_emu.so" -lz -lm

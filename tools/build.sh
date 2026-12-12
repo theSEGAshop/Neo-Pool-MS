@@ -6,6 +6,11 @@ set -e
 R=$(cd "$(dirname "$0")/.." && pwd)
 O=$R/obj; B=$R/build
 mkdir -p "$O" "$R/out"
+if [ ! -f "$R/adapter/npsm_proto.h" ]; then        # the link protocol, shared with the adapter, lives in MD-Link
+  echo "build.sh: adapter/ is missing. Copy the adapter's code in from MD-Link first:" >&2
+  echo "  git clone --depth 1 https://github.com/theSEGAshop/MD-Link ../md-link && sh ../md-link/tools/install.sh adapter" >&2
+  exit 1
+fi
 [ "$NOCORE" = 1 ] || "$R/tools/build_core.sh" "$O" > /dev/null
 python3 "$R/tools/gen_gfx.py" "$R/res/unscii8.png" > /dev/null
 python3 "$R/tools/gen_music.py" > /dev/null
